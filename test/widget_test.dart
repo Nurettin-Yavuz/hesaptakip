@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hesaptakip/controllers/transaction_controller.dart';
 import 'package:hesaptakip/main.dart';
@@ -94,45 +93,14 @@ void main() {
     });
   });
 
-  group('Widget UI Alt Bar ve Gezinme Testleri', () {
-    testWidgets('Alt navigasyon barı ile Harcamalar, Analiz ve Ayarlar sayfaları açılır', (
+  group('Uygulama Başlatma Testi', () {
+    testWidgets('Uygulama tasarımsız boş tuval olarak hatasız açılır', (
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(const KrediKartiHesapTakipApp());
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-
-      expect(find.text('Harcamalar'), findsWidgets);
-      expect(find.text('Oran & Analiz'), findsOneWidget);
-      expect(find.text('Ayarlar'), findsOneWidget);
-
-      await tester.tap(find.text('Ayarlar'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Uygulama & Bütçe Ayarları'), findsOneWidget);
-      expect(find.text('Hesap Kesim Günü'), findsOneWidget);
-      expect(find.text('CSV / Excel Olarak Dışa Aktar'), findsOneWidget);
-    });
-
-    testWidgets('Dar ekran boyutunda (360x640) Harcama Ekleme Modal penceresi açılır ve taşma oluşmaz', (
-      WidgetTester tester,
-    ) async {
-      tester.view.physicalSize = const Size(360, 640);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-
-      await tester.pumpWidget(const KrediKartiHesapTakipApp());
-      await tester.pumpAndSettle();
-
-      final addBtn = find.text('Harcama Ekle');
-      expect(addBtn, findsOneWidget);
-      await tester.tap(addBtn);
-      await tester.pumpAndSettle();
-
-      expect(find.text('Yeni Harcama Ekle'), findsOneWidget);
-      expect(find.text('Kredi Kartı'), findsWidgets);
-      expect(find.text('Nakit'), findsWidgets);
-      expect(find.text('Taksit'), findsOneWidget);
+      expect(find.text('Hesap Takip'), findsOneWidget);
     });
   });
 }
