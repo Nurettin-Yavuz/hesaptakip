@@ -145,6 +145,7 @@ void main() {
 
       expect(find.text('Yeni Harcama'), findsOneWidget);
       expect(find.text('Kredi Kartı'), findsWidgets);
+      expect(find.text('Banka Kartı'), findsWidgets);
       expect(find.text('Nakit'), findsWidgets);
       expect(find.text('Taksit'), findsOneWidget);
     });

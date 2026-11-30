@@ -5,7 +5,7 @@ import '../models/transaction_item.dart';
 import '../repositories/transaction_repository.dart';
 import '../services/storage_service.dart';
 
-enum FilterPaymentType { all, creditCard, cash }
+enum FilterPaymentType { all, creditCard, debitCard, cash }
 enum SortOrder { dateDesc, dateAsc, amountDesc, amountAsc, titleAsc }
 
 class TransactionController extends ChangeNotifier {
@@ -97,6 +97,7 @@ class TransactionController extends ChangeNotifier {
       final matchesFilter = switch (_selectedFilter) {
         FilterPaymentType.all => true,
         FilterPaymentType.creditCard => item.paymentType == PaymentType.creditCard,
+        FilterPaymentType.debitCard => item.paymentType == PaymentType.debitCard,
         FilterPaymentType.cash => item.paymentType == PaymentType.cash,
       };
       if (!matchesFilter) return false;
@@ -145,13 +146,20 @@ class TransactionController extends ChangeNotifier {
 
   BudgetSummary get summary {
     double ccTotal = 0;
+    double debitTotal = 0;
     double cashTotal = 0;
 
     for (final item in currentMonthTransactions) {
-      if (item.paymentType == PaymentType.creditCard) {
-        ccTotal += item.amount;
-      } else {
-        cashTotal += item.amount;
+      switch (item.paymentType) {
+        case PaymentType.creditCard:
+          ccTotal += item.amount;
+          break;
+        case PaymentType.debitCard:
+          debitTotal += item.amount;
+          break;
+        case PaymentType.cash:
+          cashTotal += item.amount;
+          break;
       }
     }
 
@@ -162,6 +170,7 @@ class TransactionController extends ChangeNotifier {
 
     return BudgetSummary(
       creditCardTotal: ccTotal,
+      debitCardTotal: debitTotal,
       cashTotal: cashTotal,
       monthlyLimit: _monthlyLimit,
       daysInMonth: daysInMonth,

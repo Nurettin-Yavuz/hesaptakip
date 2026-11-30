@@ -379,7 +379,12 @@ class _PaymentSegmentControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
-    final isCard = selected == PaymentType.creditCard;
+    final alignment = switch (selected) {
+      PaymentType.creditCard => Alignment.centerLeft,
+      PaymentType.debitCard => Alignment.center,
+      PaymentType.cash => Alignment.centerRight,
+    };
+
     return Container(
       height: 46,
       padding: const EdgeInsets.all(4),
@@ -391,13 +396,13 @@ class _PaymentSegmentControl extends StatelessWidget {
       child: Stack(
         children: [
           AnimatedAlign(
-            alignment: isCard ? Alignment.centerLeft : Alignment.centerRight,
+            alignment: alignment,
             duration: context.reduceMotion
                 ? Duration.zero
                 : const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
             child: FractionallySizedBox(
-              widthFactor: 0.5,
+              widthFactor: 1 / 3,
               heightFactor: 1.0,
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -414,15 +419,23 @@ class _PaymentSegmentControl extends StatelessWidget {
                 child: _SegmentItem(
                   label: 'Kredi Kartı',
                   dotColor: tokens.cardTone,
-                  isSelected: isCard,
+                  isSelected: selected == PaymentType.creditCard,
                   onTap: () => onChanged(PaymentType.creditCard),
+                ),
+              ),
+              Expanded(
+                child: _SegmentItem(
+                  label: 'Banka Kartı',
+                  dotColor: tokens.debitTone,
+                  isSelected: selected == PaymentType.debitCard,
+                  onTap: () => onChanged(PaymentType.debitCard),
                 ),
               ),
               Expanded(
                 child: _SegmentItem(
                   label: 'Nakit',
                   dotColor: tokens.cashTone,
-                  isSelected: !isCard,
+                  isSelected: selected == PaymentType.cash,
                   onTap: () => onChanged(PaymentType.cash),
                 ),
               ),
@@ -455,7 +468,7 @@ class _SegmentItem extends StatelessWidget {
       onTap: onTap,
       child: Center(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -464,14 +477,14 @@ class _SegmentItem extends StatelessWidget {
                 height: 6,
                 decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 5),
               Flexible(
                 child: Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 12,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                     color: isSelected ? tokens.textPrimary : tokens.textSecondary,
                   ),

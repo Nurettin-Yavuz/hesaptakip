@@ -126,6 +126,21 @@ void main() {
         category: ExpenseCategory.diger,
         date: DateTime.now(),
       );
+      await controller.addTransaction(
+        title: 'Banka Kartı Alışverişi',
+        amount: 400.0,
+        paymentType: PaymentType.debitCard,
+        category: ExpenseCategory.market,
+        date: DateTime.now(),
+      );
+
+      controller.setFilter(FilterPaymentType.debitCard);
+      expect(controller.filteredTransactions.length, 1);
+      expect(controller.filteredTransactions.first.title, 'Banka Kartı Alışverişi');
+      controller.setFilter(FilterPaymentType.all);
+
+      expect(controller.summary.debitCardTotal, 400.0);
+      expect(controller.summary.debitCardRatio, greaterThan(0));
 
       controller.setSortOrder(SortOrder.titleAsc);
       expect(controller.filteredTransactions.first.title, 'Aaa Harcaması');

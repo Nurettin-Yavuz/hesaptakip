@@ -75,8 +75,11 @@ class _ExpenseRowState extends State<ExpenseRow> {
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final item = widget.item;
-    final isCard = item.paymentType == PaymentType.creditCard;
-    final dotColor = isCard ? tokens.cardTone : tokens.cashTone;
+    final dotColor = switch (item.paymentType) {
+      PaymentType.creditCard => tokens.cardTone,
+      PaymentType.debitCard => tokens.debitTone,
+      PaymentType.cash => tokens.cashTone,
+    };
     final sourceLabel =
         item.cardName?.isNotEmpty == true ? item.cardName! : item.paymentType.displayName;
 

@@ -4,7 +4,7 @@ import '../models/transaction_item.dart';
 import '../theme/app_theme.dart';
 import 'amount_text.dart';
 
-/// Tek yüzeyli, saç teli kenarlıklı (0.8dp), iç içe kartsız ana bütçe & ödeme oranı kartı.
+/// Tek yüzeyli, saç teli kenarlıklı (0.8dp), iç içe kartsız ana bütçe & 3'lü ödeme oranı kartı.
 class BudgetOverviewCard extends StatelessWidget {
   final BudgetSummary summary;
   final VoidCallback onEditLimit;
@@ -23,6 +23,9 @@ class BudgetOverviewCard extends StatelessWidget {
     final isOverBudget = summary.remainingBudget < 0;
     final momChange = summary.monthOverMonthChangePercent;
     final hasMom = summary.previousMonthTotal > 0;
+    final total = summary.grandTotal;
+    final creditRatio = total > 0 ? (summary.creditCardTotal / total).clamp(0.0, 1.0) : 0.0;
+    final debitRatio = total > 0 ? (summary.debitCardTotal / total).clamp(0.0, 1.0) : 0.0;
 
     return Container(
       width: double.infinity,
@@ -119,9 +122,31 @@ class BudgetOverviewCard extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 6),
 
-          // 120 FPS Akıcı CustomPainter Oran & Bütçe Çubuğu (RepaintBoundary ile izole)
+          // Kalan / Aşım özeti
+          Row(
+            children: [
+              Text(
+                isOverBudget ? 'Bütçe aşımı: ' : 'Kalan bütçe: ',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: isOverBudget ? tokens.danger : tokens.textSecondary,
+                ),
+              ),
+              AmountText(
+                amount: summary.remainingBudget.abs(),
+                fontSize: 12,
+                color: isOverBudget ? tokens.danger : tokens.textPrimary,
+                hideAmount: hideAmounts,
+                showDecimals: false,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // 120 FPS Akıcı 3-Segmentli CustomPainter Oran & Bütçe Çubuğu
           RepaintBoundary(
             child: TweenAnimationBuilder<double>(
               tween: Tween<double>(end: summary.budgetUsageRatio),
@@ -130,69 +155,59 @@ class BudgetOverviewCard extends StatelessWidget {
                   : const Duration(milliseconds: 420),
               curve: Curves.easeOutCubic,
               builder: (context, animatedUsage, _) {
-                final targetCreditRatio = summary.grandTotal > 0
-                    ? (summary.creditCardTotal / summary.grandTotal).clamp(0.0, 1.0)
-                    : 0.0;
-                return TweenAnimationBuilder<double>(
-                  tween: Tween<double>(end: targetCreditRatio),
-                  duration: context.reduceMotion
-                      ? Duration.zero
-                      : const Duration(milliseconds: 380),
-                  curve: Curves.easeOutCubic,
-                  builder: (context, animatedCreditRatio, _) {
-                    return SizedBox(
-                      height: 6,
-                      width: double.infinity,
-                      child: CustomPaint(
-                        painter: _SegmentedRatioBarPainter(
-                          creditRatio: animatedCreditRatio,
-                          usageRatio: animatedUsage,
-                          trackColor: tokens.surfaceElevated,
-                          cardColor: tokens.cardTone,
-                          cashColor: tokens.cashTone,
-                          dangerColor: tokens.danger,
-                          isOverBudget: isOverBudget,
-                        ),
-                      ),
-                    );
-                  },
+                return SizedBox(
+                  height: 6,
+                  width: double.infinity,
+                  child: CustomPaint(
+                    painter: _SegmentedRatioBarPainter(
+                      creditRatio: creditRatio,
+                      debitRatio: debitRatio,
+                      usageRatio: animatedUsage,
+                      trackColor: tokens.surfaceElevated,
+                      cardColor: tokens.cardTone,
+                      debitColor: tokens.debitTone,
+                      cashColor: tokens.cashTone,
+                      dangerColor: tokens.danger,
+                      isOverBudget: isOverBudget,
+                    ),
+                  ),
                 );
               },
             ),
           ),
           const SizedBox(height: 14),
 
-          // Kredi Kartı / Nakit / Kalan Bütçe alt kırılımı (kutusuz, saç teli ayraçlı)
+          // Kredi Kartı / Banka Kartı / Nakit 3'lü kırılımı
           Row(
             children: [
               Expanded(
                 child: _BreakdownStat(
                   dotColor: tokens.cardTone,
-                  label: 'Kredi Kartı',
+                  label: 'Kredi',
                   amount: summary.creditCardTotal,
                   ratioPercent: summary.creditCardRatio,
                   hideAmounts: hideAmounts,
                 ),
               ),
               Container(width: 0.8, height: 28, color: tokens.divider),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _BreakdownStat(
+                  dotColor: tokens.debitTone,
+                  label: 'Banka',
+                  amount: summary.debitCardTotal,
+                  ratioPercent: summary.debitCardRatio,
+                  hideAmounts: hideAmounts,
+                ),
+              ),
+              Container(width: 0.8, height: 28, color: tokens.divider),
+              const SizedBox(width: 10),
               Expanded(
                 child: _BreakdownStat(
                   dotColor: tokens.cashTone,
                   label: 'Nakit',
                   amount: summary.cashTotal,
                   ratioPercent: summary.cashRatio,
-                  hideAmounts: hideAmounts,
-                ),
-              ),
-              Container(width: 0.8, height: 28, color: tokens.divider),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _BreakdownStat(
-                  dotColor: isOverBudget ? tokens.danger : tokens.accent,
-                  label: isOverBudget ? 'Aşım' : 'Kalan',
-                  amount: summary.remainingBudget.abs(),
-                  valueColor: isOverBudget ? tokens.danger : tokens.textPrimary,
                   hideAmounts: hideAmounts,
                 ),
               ),
@@ -208,16 +223,14 @@ class _BreakdownStat extends StatelessWidget {
   final Color dotColor;
   final String label;
   final double amount;
-  final double? ratioPercent;
-  final Color? valueColor;
+  final double ratioPercent;
   final bool hideAmounts;
 
   const _BreakdownStat({
     required this.dotColor,
     required this.label,
     required this.amount,
-    this.ratioPercent,
-    this.valueColor,
+    required this.ratioPercent,
     required this.hideAmounts,
   });
 
@@ -237,9 +250,7 @@ class _BreakdownStat extends StatelessWidget {
             const SizedBox(width: 5),
             Flexible(
               child: Text(
-                ratioPercent != null
-                    ? '$label %${ratioPercent!.toStringAsFixed(0)}'
-                    : label,
+                '$label %${ratioPercent.toStringAsFixed(0)}',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w500,
@@ -255,7 +266,7 @@ class _BreakdownStat extends StatelessWidget {
         AmountText(
           amount: amount,
           fontSize: 13,
-          color: valueColor ?? tokens.textPrimary,
+          color: tokens.textPrimary,
           hideAmount: hideAmounts,
           showDecimals: false,
         ),
@@ -266,18 +277,22 @@ class _BreakdownStat extends StatelessWidget {
 
 class _SegmentedRatioBarPainter extends CustomPainter {
   final double creditRatio;
+  final double debitRatio;
   final double usageRatio;
   final Color trackColor;
   final Color cardColor;
+  final Color debitColor;
   final Color cashColor;
   final Color dangerColor;
   final bool isOverBudget;
 
   const _SegmentedRatioBarPainter({
     required this.creditRatio,
+    required this.debitRatio,
     required this.usageRatio,
     required this.trackColor,
     required this.cardColor,
+    required this.debitColor,
     required this.cashColor,
     required this.dangerColor,
     required this.isOverBudget,
@@ -291,7 +306,6 @@ class _SegmentedRatioBarPainter extends CustomPainter {
 
     if (usageRatio <= 0) return;
 
-    final filledWidth = (size.width * usageRatio.clamp(0.0, 1.0)).clamp(4.0, size.width);
     if (isOverBudget) {
       final overRRect = RRect.fromRectAndRadius(
         Rect.fromLTWH(0, 0, size.width, size.height),
@@ -301,24 +315,30 @@ class _SegmentedRatioBarPainter extends CustomPainter {
       return;
     }
 
+    final filledWidth = (size.width * usageRatio.clamp(0.0, 1.0)).clamp(4.0, size.width);
+    final cashRatio = (1.0 - creditRatio - debitRatio).clamp(0.0, 1.0);
+
+    final segments = <(double, Color)>[
+      if (creditRatio > 0) (filledWidth * creditRatio, cardColor),
+      if (debitRatio > 0) (filledWidth * debitRatio, debitColor),
+      if (cashRatio > 0) (filledWidth * cashRatio, cashColor),
+    ];
+
     canvas.save();
     canvas.clipRRect(trackRRect);
 
-    final cardWidth = filledWidth * creditRatio;
-    final cashWidth = filledWidth - cardWidth;
-
-    if (cardWidth > 0) {
-      canvas.drawRect(
-        Rect.fromLTWH(0, 0, cardWidth, size.height),
-        Paint()..color = cardColor,
-      );
-    }
-    if (cashWidth > 0) {
-      final gap = cardWidth > 0 ? 2.0 : 0.0;
-      canvas.drawRect(
-        Rect.fromLTWH(cardWidth + gap, 0, (cashWidth - gap).clamp(0.0, size.width), size.height),
-        Paint()..color = cashColor,
-      );
+    double cursor = 0.0;
+    const gap = 2.0;
+    for (int i = 0; i < segments.length; i++) {
+      final (segWidth, segColor) = segments[i];
+      final drawWidth = (i < segments.length - 1) ? (segWidth - gap).clamp(0.0, size.width) : segWidth;
+      if (drawWidth > 0) {
+        canvas.drawRect(
+          Rect.fromLTWH(cursor, 0, drawWidth, size.height),
+          Paint()..color = segColor,
+        );
+      }
+      cursor += segWidth;
     }
 
     canvas.restore();
@@ -327,9 +347,11 @@ class _SegmentedRatioBarPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _SegmentedRatioBarPainter oldDelegate) {
     return oldDelegate.creditRatio != creditRatio ||
+        oldDelegate.debitRatio != debitRatio ||
         oldDelegate.usageRatio != usageRatio ||
         oldDelegate.trackColor != trackColor ||
         oldDelegate.cardColor != cardColor ||
+        oldDelegate.debitColor != debitColor ||
         oldDelegate.cashColor != cashColor ||
         oldDelegate.dangerColor != dangerColor ||
         oldDelegate.isOverBudget != isOverBudget;

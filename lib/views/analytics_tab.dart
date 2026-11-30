@@ -309,41 +309,63 @@ class AnalyticsTab extends StatelessWidget {
                               sectionsSpace: 3,
                               centerSpaceRadius: 42,
                               sections: [
-                                PieChartSectionData(
-                                  color: tokens.cardTone,
-                                  value: summary.creditCardTotal,
-                                  title: '%${summary.creditCardRatio.toStringAsFixed(0)}',
-                                  radius: 30,
-                                  titleStyle: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
+                                if (summary.creditCardTotal > 0)
+                                  PieChartSectionData(
+                                    color: tokens.cardTone,
+                                    value: summary.creditCardTotal,
+                                    title: '%${summary.creditCardRatio.toStringAsFixed(0)}',
+                                    radius: 30,
+                                    titleStyle: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
                                   ),
-                                ),
-                                PieChartSectionData(
-                                  color: tokens.cashTone,
-                                  value: summary.cashTotal,
-                                  title: '%${summary.cashRatio.toStringAsFixed(0)}',
-                                  radius: 30,
-                                  titleStyle: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
+                                if (summary.debitCardTotal > 0)
+                                  PieChartSectionData(
+                                    color: tokens.debitTone,
+                                    value: summary.debitCardTotal,
+                                    title: '%${summary.debitCardRatio.toStringAsFixed(0)}',
+                                    radius: 30,
+                                    titleStyle: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
                                   ),
-                                ),
+                                if (summary.cashTotal > 0)
+                                  PieChartSectionData(
+                                    color: tokens.cashTone,
+                                    value: summary.cashTotal,
+                                    title: '%${summary.cashRatio.toStringAsFixed(0)}',
+                                    radius: 30,
+                                    titleStyle: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
+                                  ),
                               ],
                             ),
                           ),
                         ),
                       ),
                       const SizedBox(height: 16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      Wrap(
+                        spacing: 16,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.center,
                         children: [
                           _ChartLegendItem(
                             dotColor: tokens.cardTone,
                             label: 'Kredi Kartı',
                             amount: summary.creditCardTotal,
+                            hideAmounts: hideAmounts,
+                          ),
+                          _ChartLegendItem(
+                            dotColor: tokens.debitTone,
+                            label: 'Banka Kartı',
+                            amount: summary.debitCardTotal,
                             hideAmounts: hideAmounts,
                           ),
                           _ChartLegendItem(

@@ -34,6 +34,8 @@ class AppColorTokens extends ThemeExtension<AppColorTokens> {
   final Color accentSubtle;
   final Color cardTone;
   final Color cardToneSubtle;
+  final Color debitTone;
+  final Color debitToneSubtle;
   final Color cashTone;
   final Color cashToneSubtle;
   final Color danger;
@@ -54,6 +56,8 @@ class AppColorTokens extends ThemeExtension<AppColorTokens> {
     required this.accentSubtle,
     required this.cardTone,
     required this.cardToneSubtle,
+    required this.debitTone,
+    required this.debitToneSubtle,
     required this.cashTone,
     required this.cashToneSubtle,
     required this.danger,
@@ -76,6 +80,8 @@ class AppColorTokens extends ThemeExtension<AppColorTokens> {
     accentSubtle: Color(0x14EA580C),
     cardTone: Color(0xFF0284C7),
     cardToneSubtle: Color(0x140284C7),
+    debitTone: Color(0xFFD97706),
+    debitToneSubtle: Color(0x14D97706),
     cashTone: Color(0xFF059669),
     cashToneSubtle: Color(0x14059669),
     danger: Color(0xFFDC2626),
@@ -98,6 +104,8 @@ class AppColorTokens extends ThemeExtension<AppColorTokens> {
     accentSubtle: Color(0x1FF97316),
     cardTone: Color(0xFF38BDF8),
     cardToneSubtle: Color(0x1A38BDF8),
+    debitTone: Color(0xFFF59E0B),
+    debitToneSubtle: Color(0x1AF59E0B),
     cashTone: Color(0xFF10B981),
     cashToneSubtle: Color(0x1A10B981),
     danger: Color(0xFFEF4444),
@@ -120,6 +128,8 @@ class AppColorTokens extends ThemeExtension<AppColorTokens> {
     Color? accentSubtle,
     Color? cardTone,
     Color? cardToneSubtle,
+    Color? debitTone,
+    Color? debitToneSubtle,
     Color? cashTone,
     Color? cashToneSubtle,
     Color? danger,
@@ -140,6 +150,8 @@ class AppColorTokens extends ThemeExtension<AppColorTokens> {
       accentSubtle: accentSubtle ?? this.accentSubtle,
       cardTone: cardTone ?? this.cardTone,
       cardToneSubtle: cardToneSubtle ?? this.cardToneSubtle,
+      debitTone: debitTone ?? this.debitTone,
+      debitToneSubtle: debitToneSubtle ?? this.debitToneSubtle,
       cashTone: cashTone ?? this.cashTone,
       cashToneSubtle: cashToneSubtle ?? this.cashToneSubtle,
       danger: danger ?? this.danger,
@@ -165,6 +177,8 @@ class AppColorTokens extends ThemeExtension<AppColorTokens> {
       accentSubtle: Color.lerp(accentSubtle, other.accentSubtle, t)!,
       cardTone: Color.lerp(cardTone, other.cardTone, t)!,
       cardToneSubtle: Color.lerp(cardToneSubtle, other.cardToneSubtle, t)!,
+      debitTone: Color.lerp(debitTone, other.debitTone, t)!,
+      debitToneSubtle: Color.lerp(debitToneSubtle, other.debitToneSubtle, t)!,
       cashTone: Color.lerp(cashTone, other.cashTone, t)!,
       cashToneSubtle: Color.lerp(cashToneSubtle, other.cashToneSubtle, t)!,
       danger: Color.lerp(danger, other.danger, t)!,

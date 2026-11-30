@@ -102,6 +102,13 @@ class ExpensesTab extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       _FilterPill(
+                        label: 'Banka Kartı',
+                        dotColor: tokens.debitTone,
+                        selected: controller.selectedFilter == FilterPaymentType.debitCard,
+                        onTap: () => controller.setFilter(FilterPaymentType.debitCard),
+                      ),
+                      const SizedBox(width: 6),
+                      _FilterPill(
                         label: 'Nakit',
                         dotColor: tokens.cashTone,
                         selected: controller.selectedFilter == FilterPaymentType.cash,

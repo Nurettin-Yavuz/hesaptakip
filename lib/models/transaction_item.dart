@@ -2,12 +2,15 @@ import 'dart:convert';
 
 enum PaymentType {
   creditCard,
+  debitCard,
   cash;
 
   String get displayName {
     switch (this) {
       case PaymentType.creditCard:
         return 'Kredi Kartı';
+      case PaymentType.debitCard:
+        return 'Banka Kartı';
       case PaymentType.cash:
         return 'Nakit';
     }
@@ -221,6 +224,7 @@ class AppSettings {
 
 class BudgetSummary {
   final double creditCardTotal;
+  final double debitCardTotal;
   final double cashTotal;
   final double monthlyLimit;
   final int daysInMonth;
@@ -229,6 +233,7 @@ class BudgetSummary {
 
   const BudgetSummary({
     required this.creditCardTotal,
+    this.debitCardTotal = 0.0,
     required this.cashTotal,
     required this.monthlyLimit,
     this.daysInMonth = 30,
@@ -236,10 +241,13 @@ class BudgetSummary {
     this.previousMonthTotal = 0.0,
   });
 
-  double get grandTotal => creditCardTotal + cashTotal;
+  double get grandTotal => creditCardTotal + debitCardTotal + cashTotal;
 
   double get creditCardRatio =>
       grandTotal > 0 ? (creditCardTotal / grandTotal) * 100 : 0.0;
+
+  double get debitCardRatio =>
+      grandTotal > 0 ? (debitCardTotal / grandTotal) * 100 : 0.0;
 
   double get cashRatio =>
       grandTotal > 0 ? (cashTotal / grandTotal) * 100 : 0.0;
