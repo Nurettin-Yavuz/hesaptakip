@@ -17,7 +17,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  group('Hesap Takip Gelişmiş Özellikler Testi', () {
+  group('Hesap Takip Çekirdek Özellik Testi', () {
     test('BudgetSummary günlük güvenli harcama ve MoM değişimini hesaplar', () {
       const summary = BudgetSummary(
         creditCardTotal: 6000.0,
@@ -66,24 +66,9 @@ void main() {
       expect(controller.currentMonthTransactions.first.title, 'Geçen Ayki Harcama');
     });
 
-    test('Kredi Kartı Cüzdanı ve Tasarruf Hedefleri yönetimi çalışır', () async {
+    test('Kredi Kartı Cüzdanı yönetimi ve CSV dışa aktarma çalışır', () async {
       final controller = TransactionController();
       await controller.initialize();
-
-      await controller.addSavingsGoal(
-        title: 'Tatil Fonu',
-        targetAmount: 10000.0,
-        initialAmount: 2000.0,
-        targetDate: DateTime.now().add(const Duration(days: 90)),
-      );
-
-      expect(controller.savingsGoals.length, 1);
-      expect(controller.savingsGoals.first.title, 'Tatil Fonu');
-      expect(controller.savingsGoals.first.progressRatio, 0.2);
-
-      await controller.depositToSavingsGoal(controller.savingsGoals.first.id, 3000.0);
-      expect(controller.savingsGoals.first.currentAmount, 5000.0);
-      expect(controller.savingsGoals.first.progressRatio, 0.5);
 
       await controller.addCreditCard(
         cardName: 'Ziraat Platinum',
@@ -94,21 +79,18 @@ void main() {
       );
 
       expect(controller.creditCards.any((c) => c.cardName == 'Ziraat Platinum'), isTrue);
-    });
 
-    test('Demo verileri başarıyla yüklenir ve CSV / JSON üretilir', () async {
-      final controller = TransactionController();
-      await controller.initialize();
-      await controller.loadDemoData();
-
-      expect(controller.allTransactions.length, greaterThan(3));
-      expect(controller.savingsGoals.length, 2);
+      await controller.addTransaction(
+        title: 'Migros Süpermarket',
+        amount: 1200.0,
+        paymentType: PaymentType.creditCard,
+        category: ExpenseCategory.market,
+        date: DateTime.now(),
+        cardName: 'Ziraat Platinum',
+      );
 
       final csv = controller.exportDataAsCsv();
       expect(csv.contains('Migros Süpermarket'), isTrue);
-
-      final json = controller.exportDataAsJson();
-      expect(json.contains('Migros Süpermarket'), isTrue);
     });
   });
 

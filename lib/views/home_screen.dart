@@ -12,7 +12,6 @@ import '../widgets/transaction_tile.dart';
 import 'analytics_view.dart';
 import 'settings_view.dart';
 
-
 class HomeScreen extends StatefulWidget {
   final ThemeController themeController;
 
@@ -68,8 +67,6 @@ class _HomeScreenState extends State<HomeScreen> {
             int installmentCount = 1,
             bool isRecurring = false,
             String? cardName,
-            bool isFavorite = false,
-            List<String> tags = const [],
           }) {
             if (itemToEdit != null) {
               _controller.updateTransaction(
@@ -84,8 +81,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   installmentCount: installmentCount,
                   isRecurring: isRecurring,
                   cardName: cardName,
-                  isFavorite: isFavorite,
-                  tags: tags,
                 ),
               );
             } else {
@@ -99,8 +94,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 installmentCount: installmentCount,
                 isRecurring: isRecurring,
                 cardName: cardName,
-                isFavorite: isFavorite,
-                tags: tags,
               );
             }
           },
@@ -148,12 +141,17 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Vazgeç', style: TextStyle(color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary)),
+            child: Text(
+              'Vazgeç',
+              style: TextStyle(
+                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+              ),
+            ),
           ),
           ElevatedButton(
             onPressed: () {
-              final newLimit = double.tryParse(textController.text.trim()) ??
-                  _controller.monthlyLimit;
+              final newLimit =
+                  double.tryParse(textController.text.trim()) ?? _controller.monthlyLimit;
               _controller.updateMonthlyLimit(newLimit);
               Navigator.pop(ctx);
             },
@@ -220,10 +218,13 @@ class _HomeScreenState extends State<HomeScreen> {
         label,
         style: TextStyle(
           fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-          color: isSelected ? AppColors.primary : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
+          color: isSelected
+              ? AppColors.primary
+              : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
         ),
       ),
-      trailing: isSelected ? const Icon(Icons.check_rounded, color: AppColors.primary, size: 18) : null,
+      trailing:
+          isSelected ? const Icon(Icons.check_rounded, color: AppColors.primary, size: 18) : null,
       onTap: () {
         _controller.setSortOrder(order);
         Navigator.pop(context);
@@ -247,23 +248,26 @@ class _HomeScreenState extends State<HomeScreen> {
         final summary = _controller.summary;
         final transactions = _controller.filteredTransactions;
         final settings = _controller.settings;
-        final favorites = _controller.favoriteTemplates;
-        final availableTags = _controller.availableTags;
 
         return Scaffold(
           appBar: AppBar(
             title: const Text('Harcama & Bütçe'),
             actions: [
               IconButton(
-                tooltip: settings.hideSensitiveAmounts ? 'Bakiyeleri Göster' : 'Bakiyeleri Gizle',
+                tooltip:
+                    settings.hideSensitiveAmounts ? 'Bakiyeleri Göster' : 'Bakiyeleri Gizle',
                 onPressed: () {
                   _controller.updateSettings(
                     settings.copyWith(hideSensitiveAmounts: !settings.hideSensitiveAmounts),
                   );
                 },
                 icon: Icon(
-                  settings.hideSensitiveAmounts ? Icons.visibility_off_rounded : Icons.visibility_rounded,
-                  color: settings.hideSensitiveAmounts ? const Color(0xFFEF4444) : (isDark ? Colors.white70 : Colors.black54),
+                  settings.hideSensitiveAmounts
+                      ? Icons.visibility_off_rounded
+                      : Icons.visibility_rounded,
+                  color: settings.hideSensitiveAmounts
+                      ? const Color(0xFFEF4444)
+                      : (isDark ? Colors.white70 : Colors.black54),
                 ),
               ),
               IconButton(
@@ -297,361 +301,319 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: IndexedStack(
                     index: _currentNavIndex,
                     children: [
-              // 1. Ekran: Harcamalar & 1-30 Günlük Zaman Çizelgesi
-              CustomScrollView(
-                slivers: [
-                  // Ay Değiştirici ve Seçici Çubuk
-                  SliverToBoxAdapter(
-                    child: MonthSelectorBar(
-                      selectedMonth: _controller.selectedMonth,
-                      availableMonths: _controller.availableMonths,
-                      onMonthChanged: _controller.setSelectedMonth,
-                      onPrevious: _controller.previousMonth,
-                      onNext: _controller.nextMonth,
-                    ),
-                  ),
-
-                  // Oran Kartı (Kredi Kartı vs Nakit + MoM Kıyaslama + Gizlilik Desteği)
-                  SliverToBoxAdapter(
-                    child: RatioIndicatorCard(
-                      summary: summary,
-                      onEditLimit: _showEditLimitDialog,
-                      hideAmounts: settings.hideSensitiveAmounts,
-                    ),
-                  ),
-
-                  // 1'inden 30'una Günlük Takip Çizelgesi (Tıklayarak Güne Göre Filtreleme)
-                  SliverToBoxAdapter(
-                    child: DayTrackingTimeline(
-                      dailyMap: _controller.dailyExpenditureMap,
-                      daysInMonth: summary.daysInMonth,
-                      currentDay: summary.currentDay,
-                      monthlyLimit: summary.monthlyLimit,
-                      selectedDay: _controller.selectedDayFilter,
-                      onSelectDay: _controller.setSelectedDayFilter,
-                    ),
-                  ),
-
-                  // Favoriler / Sık Kullanılan Şablonlar Çubuğu (Varsa)
-                  if (favorites.isNotEmpty)
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                const Icon(Icons.star_rounded, size: 14, color: Color(0xFFF59E0B)),
-                                const SizedBox(width: 4),
-                                Text(
-                                  'Hızlı Harcama Şablonları',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
-                                  ),
-                                ),
-                              ],
+                      // 1. Ekran: Harcamalar & 1-30 Günlük Zaman Çizelgesi
+                      CustomScrollView(
+                        slivers: [
+                          SliverToBoxAdapter(
+                            child: MonthSelectorBar(
+                              selectedMonth: _controller.selectedMonth,
+                              availableMonths: _controller.availableMonths,
+                              onMonthChanged: _controller.setSelectedMonth,
+                              onPrevious: _controller.previousMonth,
+                              onNext: _controller.nextMonth,
                             ),
-                            const SizedBox(height: 6),
-                            SizedBox(
-                              height: 34,
-                              child: ListView.builder(
-                                scrollDirection: Axis.horizontal,
-                                itemCount: favorites.length,
-                                itemBuilder: (ctx, i) {
-                                  final fav = favorites[i];
-                                  return Padding(
-                                    padding: const EdgeInsets.only(right: 6.0),
-                                    child: ActionChip(
-                                      avatar: const Icon(Icons.flash_on_rounded, size: 13, color: Color(0xFFF59E0B)),
-                                      label: Text('${fav.title} (₺${fav.amount.toStringAsFixed(0)})'),
-                                      labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-                                      onPressed: () {
-                                        _controller.duplicateTransaction(fav.id);
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          SnackBar(content: Text('"${fav.title}" bugünün tarihiyle eklendi.')),
-                                        );
-                                      },
+                          ),
+                          SliverToBoxAdapter(
+                            child: RatioIndicatorCard(
+                              summary: summary,
+                              onEditLimit: _showEditLimitDialog,
+                              hideAmounts: settings.hideSensitiveAmounts,
+                            ),
+                          ),
+                          SliverToBoxAdapter(
+                            child: DayTrackingTimeline(
+                              dailyMap: _controller.dailyExpenditureMap,
+                              daysInMonth: summary.daysInMonth,
+                              currentDay: summary.currentDay,
+                              monthlyLimit: summary.monthlyLimit,
+                              selectedDay: _controller.selectedDayFilter,
+                              onSelectDay: _controller.setSelectedDayFilter,
+                            ),
+                          ),
+
+                          // Filtre ve Arama Çubuğu
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                              child: Column(
+                                children: [
+                                  TextField(
+                                    controller: _searchController,
+                                    onChanged: _controller.setSearchQuery,
+                                    decoration: InputDecoration(
+                                      hintText: 'Başlık, kart, kategori veya not...',
+                                      hintStyle: TextStyle(
+                                        fontSize: 13,
+                                        color: isDark
+                                            ? const Color(0xFF64748B)
+                                            : const Color(0xFF94A3B8),
+                                      ),
+                                      prefixIcon: Icon(
+                                        Icons.search_rounded,
+                                        size: 20,
+                                        color: isDark
+                                            ? const Color(0xFF64748B)
+                                            : const Color(0xFF94A3B8),
+                                      ),
+                                      suffixIcon: _searchController.text.isNotEmpty
+                                          ? IconButton(
+                                              icon: const Icon(Icons.clear, size: 18),
+                                              onPressed: () {
+                                                _searchController.clear();
+                                                _controller.setSearchQuery('');
+                                              },
+                                            )
+                                          : null,
+                                      filled: true,
+                                      fillColor: isDark
+                                          ? AppColors.darkSurface
+                                          : AppColors.lightSurface,
+                                      contentPadding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 12,
+                                      ),
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        borderSide: BorderSide(
+                                          color: isDark
+                                              ? AppColors.darkBorder
+                                              : AppColors.lightBorder,
+                                          width: 0.8,
+                                        ),
+                                      ),
+                                      enabledBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        borderSide: BorderSide(
+                                          color: isDark
+                                              ? AppColors.darkBorder
+                                              : AppColors.lightBorder,
+                                          width: 0.8,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+
+                                  // Ödeme Türü ve Özellik Filtreleri
+                                  SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    child: Row(
+                                      children: [
+                                        _buildFilterChip(
+                                          label:
+                                              'Tümü (${_controller.currentMonthTransactions.length})',
+                                          filter: FilterPaymentType.all,
+                                          isDark: isDark,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        _buildFilterChip(
+                                          label: 'Kredi Kartı',
+                                          filter: FilterPaymentType.creditCard,
+                                          icon: Icons.credit_card_rounded,
+                                          isDark: isDark,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        _buildFilterChip(
+                                          label: 'Nakit',
+                                          filter: FilterPaymentType.cash,
+                                          icon: Icons.payments_rounded,
+                                          isDark: isDark,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        ActionChip(
+                                          avatar: Icon(
+                                            Icons.repeat_rounded,
+                                            size: 15,
+                                            color: _controller.showOnlyRecurring
+                                                ? Colors.white
+                                                : (isDark
+                                                    ? AppColors.darkTextSecondary
+                                                    : AppColors.lightTextSecondary),
+                                          ),
+                                          label: Text(
+                                            'Sabitler (${_controller.recurringTransactions.length})',
+                                          ),
+                                          backgroundColor: _controller.showOnlyRecurring
+                                              ? AppColors.amber
+                                              : (isDark
+                                                  ? AppColors.darkSurface
+                                                  : AppColors.lightSurface),
+                                          labelStyle: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: _controller.showOnlyRecurring
+                                                ? Colors.white
+                                                : (isDark
+                                                    ? AppColors.darkTextPrimary
+                                                    : AppColors.lightTextPrimary),
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(10),
+                                            side: BorderSide(
+                                              color: _controller.showOnlyRecurring
+                                                  ? AppColors.amber
+                                                  : (isDark
+                                                      ? AppColors.darkBorder
+                                                      : AppColors.lightBorder),
+                                              width: 0.8,
+                                            ),
+                                          ),
+                                          onPressed: _controller.toggleOnlyRecurring,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        ActionChip(
+                                          avatar: Icon(
+                                            Icons.pie_chart_outline_rounded,
+                                            size: 15,
+                                            color: _controller.showOnlyInstallments
+                                                ? Colors.white
+                                                : (isDark
+                                                    ? AppColors.darkTextSecondary
+                                                    : AppColors.lightTextSecondary),
+                                          ),
+                                          label: Text(
+                                            'Taksitli (${_controller.installmentTransactions.length})',
+                                          ),
+                                          backgroundColor: _controller.showOnlyInstallments
+                                              ? AppColors.iceBlue
+                                              : (isDark
+                                                  ? AppColors.darkSurface
+                                                  : AppColors.lightSurface),
+                                          labelStyle: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: _controller.showOnlyInstallments
+                                                ? Colors.white
+                                                : (isDark
+                                                    ? AppColors.darkTextPrimary
+                                                    : AppColors.lightTextPrimary),
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(10),
+                                            side: BorderSide(
+                                              color: _controller.showOnlyInstallments
+                                                  ? AppColors.iceBlue
+                                                  : (isDark
+                                                      ? AppColors.darkBorder
+                                                      : AppColors.lightBorder),
+                                              width: 0.8,
+                                            ),
+                                          ),
+                                          onPressed: _controller.toggleOnlyInstallments,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+
+                          // Harcama Listesi
+                          if (transactions.isEmpty)
+                            SliverFillRemaining(
+                              hasScrollBody: false,
+                              child: TweenAnimationBuilder<double>(
+                                duration: const Duration(milliseconds: 380),
+                                curve: Curves.easeOutCubic,
+                                tween: Tween<double>(begin: 0.0, end: 1.0),
+                                builder: (context, val, child) {
+                                  return Opacity(
+                                    opacity: val,
+                                    child: Transform.translate(
+                                      offset: Offset(0, 16 * (1 - val)),
+                                      child: child,
                                     ),
                                   );
                                 },
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                  // Filtre ve Arama Çubuğu
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                      child: Column(
-                        children: [
-                          TextField(
-                            controller: _searchController,
-                            onChanged: _controller.setSearchQuery,
-                            decoration: InputDecoration(
-                              hintText: 'Başlık, kart, kategori, #etiket veya not...',
-                              hintStyle: TextStyle(
-                                fontSize: 13,
-                                color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
-                              ),
-                              prefixIcon: Icon(
-                                Icons.search_rounded,
-                                size: 20,
-                                color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
-                              ),
-                              suffixIcon: _searchController.text.isNotEmpty
-                                  ? IconButton(
-                                      icon: const Icon(Icons.clear, size: 18),
-                                      onPressed: () {
-                                        _searchController.clear();
-                                        _controller.setSearchQuery('');
-                                      },
-                                    )
-                                  : null,
-                              filled: true,
-                              fillColor: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide(
-                                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                                  width: 0.8,
-                                ),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide(
-                                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                                  width: 0.8,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-
-                          // Ödeme Türü ve Özellik Filtreleri
-                          SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              children: [
-                                _buildFilterChip(
-                                  label: 'Tümü (${_controller.currentMonthTransactions.length})',
-                                  filter: FilterPaymentType.all,
-                                  isDark: isDark,
-                                ),
-                                const SizedBox(width: 6),
-                                _buildFilterChip(
-                                  label: 'Kredi Kartı',
-                                  filter: FilterPaymentType.creditCard,
-                                  icon: Icons.credit_card_rounded,
-                                  isDark: isDark,
-                                ),
-                                const SizedBox(width: 6),
-                                _buildFilterChip(
-                                  label: 'Nakit',
-                                  filter: FilterPaymentType.cash,
-                                  icon: Icons.payments_rounded,
-                                  isDark: isDark,
-                                ),
-                                const SizedBox(width: 6),
-                                ActionChip(
-                                  avatar: Icon(
-                                    Icons.repeat_rounded,
-                                    size: 15,
-                                    color: _controller.showOnlyRecurring
-                                        ? Colors.white
-                                        : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
-                                  ),
-                                  label: Text('Sabitler (${_controller.recurringTransactions.length})'),
-                                  backgroundColor: _controller.showOnlyRecurring
-                                      ? AppColors.amber
-                                      : (isDark ? AppColors.darkSurface : AppColors.lightSurface),
-                                  labelStyle: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: _controller.showOnlyRecurring
-                                        ? Colors.white
-                                        : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                    side: BorderSide(
-                                      color: _controller.showOnlyRecurring
-                                          ? AppColors.amber
-                                          : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
-                                      width: 0.8,
+                                child: Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(32.0),
+                                    child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          Icons.receipt_long_rounded,
+                                          size: 40,
+                                          color: isDark
+                                              ? const Color(0xFF475569)
+                                              : const Color(0xFF94A3B8),
+                                        ),
+                                        const SizedBox(height: 12),
+                                        Text(
+                                          'Henüz Harcama Kaydı Yok',
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w700,
+                                            color: isDark
+                                                ? AppColors.darkTextPrimary
+                                                : AppColors.lightTextPrimary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          'Bu aya ait herhangi bir harcama bulunmuyor. Yeni bir harcama ekleyerek bütçenizi yönetmeye başlayabilirsiniz.',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: isDark
+                                                ? AppColors.darkTextSecondary
+                                                : AppColors.lightTextSecondary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 14),
+                                        ElevatedButton.icon(
+                                          onPressed: () {
+                                            HapticFeedback.lightImpact();
+                                            _openAddExpenseSheet();
+                                          },
+                                          icon: const Icon(Icons.add_rounded, size: 16),
+                                          label: const Text('Harcama Ekle'),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: AppColors.primary,
+                                            foregroundColor: Colors.white,
+                                            elevation: 0,
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius: BorderRadius.circular(10),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                  onPressed: _controller.toggleOnlyRecurring,
                                 ),
-                                const SizedBox(width: 6),
-                                ActionChip(
-                                  avatar: Icon(
-                                    Icons.pie_chart_outline_rounded,
-                                    size: 15,
-                                    color: _controller.showOnlyInstallments
-                                        ? Colors.white
-                                        : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
-                                  ),
-                                  label: Text('Taksitli (${_controller.installmentTransactions.length})'),
-                                  backgroundColor: _controller.showOnlyInstallments
-                                      ? AppColors.iceBlue
-                                      : (isDark ? AppColors.darkSurface : AppColors.lightSurface),
-                                  labelStyle: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: _controller.showOnlyInstallments
-                                        ? Colors.white
-                                        : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                    side: BorderSide(
-                                      color: _controller.showOnlyInstallments
-                                          ? AppColors.iceBlue
-                                          : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
-                                      width: 0.8,
-                                    ),
-                                  ),
-                                  onPressed: _controller.toggleOnlyInstallments,
-                                ),
-                              ],
-                            ),
-                          ),
-
-                          // Etiket Filtreleme Çubukları (Varsa)
-                          if (availableTags.isNotEmpty) ...[
-                            const SizedBox(height: 6),
-                            SizedBox(
-                              height: 30,
-                              child: ListView(
-                                scrollDirection: Axis.horizontal,
-                                children: availableTags.map((tag) {
-                                  final isSelected = _controller.selectedTagFilter == tag;
-                                  return Padding(
-                                    padding: const EdgeInsets.only(right: 6.0),
-                                    child: FilterChip(
-                                      label: Text(tag, style: const TextStyle(fontSize: 11)),
-                                      selected: isSelected,
-                                      onSelected: (_) => _controller.setSelectedTagFilter(tag),
-                                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
-                                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                    ),
+                              ),
+                            )
+                          else
+                            SliverList(
+                              delegate: SliverChildBuilderDelegate(
+                                (context, index) {
+                                  final item = transactions[index];
+                                  return TransactionTile(
+                                    index: index,
+                                    item: item,
+                                    onTap: () => _openAddExpenseSheet(item),
+                                    onDelete: () => _controller.deleteTransaction(item.id),
+                                    hideAmounts: settings.hideSensitiveAmounts,
                                   );
-                                }).toList(),
+                                },
+                                childCount: transactions.length,
                               ),
                             ),
-                          ],
+                          const SliverToBoxAdapter(child: SizedBox(height: 90)),
                         ],
                       ),
-                    ),
+
+                      // 2. Ekran: Oranlar, Analiz & Kart Cüzdanı
+                      AnalyticsView(controller: _controller),
+
+                      // 3. Ekran: Ayarlar
+                      SettingsView(controller: _controller),
+                    ],
                   ),
-
-                  // Harcama Listesi
-                  if (transactions.isEmpty)
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: TweenAnimationBuilder<double>(
-                        duration: const Duration(milliseconds: 380),
-                        curve: Curves.easeOutCubic,
-                        tween: Tween<double>(begin: 0.0, end: 1.0),
-                        builder: (context, val, child) {
-                          return Opacity(
-                            opacity: val,
-                            child: Transform.translate(
-                              offset: Offset(0, 16 * (1 - val)),
-                              child: child,
-                            ),
-                          );
-                        },
-                        child: Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(32.0),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.receipt_long_rounded,
-                                  size: 40,
-                                  color: isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8),
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  'Henüz Harcama Kaydı Yok',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  'Bu aya ait herhangi bir harcama bulunmuyor. Yeni bir harcama ekleyerek bütçenizi yönetmeye başlayabilirsiniz.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                                  ),
-                                ),
-                                const SizedBox(height: 14),
-                                ElevatedButton.icon(
-                                  onPressed: () {
-                                    HapticFeedback.lightImpact();
-                                    _openAddExpenseSheet();
-                                  },
-                                  icon: const Icon(Icons.add_rounded, size: 16),
-                                  label: const Text('Harcama Ekle'),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.primary,
-                                    foregroundColor: Colors.white,
-                                    elevation: 0,
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) {
-                          final item = transactions[index];
-                          return TransactionTile(
-                            index: index,
-                            item: item,
-                            onTap: () => _openAddExpenseSheet(item),
-                            onDelete: () => _controller.deleteTransaction(item.id),
-                            onDuplicate: () => _controller.duplicateTransaction(item.id),
-                            onToggleFavorite: () => _controller.toggleFavorite(item.id),
-                            isCompact: settings.compactListView,
-                            hideAmounts: settings.hideSensitiveAmounts,
-                          );
-                        },
-                        childCount: transactions.length,
-                      ),
-                    ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 90)),
-                ],
+                ),
               ),
-
-              // 2. Ekran: Oranlar, Analiz & Cüzdan & Hedefler
-              AnalyticsView(controller: _controller),
-
-              // 3. Ekran: Ayarlar, Bütçe, Kesim Günü & Dışa Aktarma
-              SettingsView(controller: _controller),
-            ],
-          ),
-          ),
-          ),
-          ),
+            ),
           ),
           bottomNavigationBar: NavigationBar(
             selectedIndex: _currentNavIndex,

@@ -117,13 +117,13 @@ void main() {
       expect(settingsRes.isSuccess, isTrue);
       expect(settingsRes.dataOrNull?.cutOffDay, equals(1));
 
-      final newSettings = const AppSettings(cutOffDay: 20, compactListView: true);
+      final newSettings = const AppSettings(cutOffDay: 20, hideSensitiveAmounts: true);
       final saveSettingsRes = await repository.saveSettings(newSettings);
       expect(saveSettingsRes.isSuccess, isTrue);
 
       final reSettingsRes = await repository.getSettings();
       expect(reSettingsRes.dataOrNull?.cutOffDay, equals(20));
-      expect(reSettingsRes.dataOrNull?.compactListView, isTrue);
+      expect(reSettingsRes.dataOrNull?.hideSensitiveAmounts, isTrue);
     });
 
     test('TransactionRepository hata durumunda Result.failure yakalar ve guvenli doner', () async {

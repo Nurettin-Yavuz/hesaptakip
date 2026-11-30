@@ -8,9 +8,6 @@ class TransactionTile extends StatefulWidget {
   final TransactionItem item;
   final VoidCallback onTap;
   final VoidCallback onDelete;
-  final VoidCallback onDuplicate;
-  final VoidCallback onToggleFavorite;
-  final bool isCompact;
   final bool hideAmounts;
   final int index;
 
@@ -19,9 +16,6 @@ class TransactionTile extends StatefulWidget {
     required this.item,
     required this.onTap,
     required this.onDelete,
-    required this.onDuplicate,
-    required this.onToggleFavorite,
-    this.isCompact = false,
     this.hideAmounts = false,
     this.index = 0,
   });
@@ -36,7 +30,6 @@ class _TransactionTileState extends State<TransactionTile> {
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
-    final isCompact = widget.isCompact;
     final hideAmounts = widget.hideAmounts;
     final dateFormat = DateFormat('d MMM, HH:mm', 'tr_TR');
     final isCreditCard = item.paymentType == PaymentType.creditCard;
@@ -47,7 +40,6 @@ class _TransactionTileState extends State<TransactionTile> {
     final textMuted = isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
     final borderColor = isDark ? AppColors.darkBorder : AppColors.lightBorder;
 
-    // Staggered giris animasyon suresi (her eleman sirali kayarak gelir)
     final staggeredDuration = Duration(milliseconds: 220 + (widget.index.clamp(0, 8) * 35));
 
     return TweenAnimationBuilder<double>(
@@ -150,10 +142,7 @@ class _TransactionTileState extends State<TransactionTile> {
                   },
                   borderRadius: BorderRadius.circular(14),
                   child: Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: isCompact ? 9 : 12,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
@@ -163,7 +152,6 @@ class _TransactionTileState extends State<TransactionTile> {
                     ),
                     child: Row(
                       children: [
-                        // Mikro Durum Gostergesi
                         Container(
                           width: 34,
                           height: 34,
@@ -179,7 +167,6 @@ class _TransactionTileState extends State<TransactionTile> {
                         ),
                         const SizedBox(width: 12),
 
-                        // Baslik, Kategori ve Tarih
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -190,7 +177,7 @@ class _TransactionTileState extends State<TransactionTile> {
                                     child: Text(
                                       item.title,
                                       style: TextStyle(
-                                        fontSize: isCompact ? 13 : 14,
+                                        fontSize: 14,
                                         fontWeight: FontWeight.w600,
                                         letterSpacing: -0.3,
                                         color: textPrimary,
@@ -201,7 +188,11 @@ class _TransactionTileState extends State<TransactionTile> {
                                   ),
                                   if (item.isRecurring) ...[
                                     const SizedBox(width: 4),
-                                    const Icon(Icons.autorenew_rounded, size: 13, color: AppColors.amber),
+                                    const Icon(
+                                      Icons.autorenew_rounded,
+                                      size: 13,
+                                      color: AppColors.amber,
+                                    ),
                                   ],
                                 ],
                               ),
@@ -244,83 +235,37 @@ class _TransactionTileState extends State<TransactionTile> {
                                   ],
                                 ],
                               ),
-                              if (!isCompact && item.tags.isNotEmpty) ...[
-                                const SizedBox(height: 4),
-                                Wrap(
-                                  spacing: 4,
-                                  children: item.tags.take(3).map((tag) {
-                                    return Text(
-                                      tag.startsWith('#') ? tag : '#$tag',
-                                      style: TextStyle(
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.w500,
-                                        color: textMuted,
-                                      ),
-                                    );
-                                  }).toList(),
-                                ),
-                              ],
                             ],
                           ),
                         ),
 
                         const SizedBox(width: 8),
 
-                        // Tutar (Tabular) ve Hizli Islemler
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            _buildAmountText(textPrimary, textMuted, item, isCompact, hideAmounts),
+                            _buildAmountText(textPrimary, textMuted, item, hideAmounts),
                             const SizedBox(height: 4),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                  decoration: BoxDecoration(
-                                    color: isDark ? AppColors.darkSurfaceElevated : AppColors.lightSurfaceElevated,
-                                    borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(color: borderColor, width: 0.5),
-                                  ),
-                                  child: Text(
-                                    item.cardName?.isNotEmpty == true
-                                        ? item.cardName!
-                                        : item.paymentType.displayName,
-                                    style: TextStyle(
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.w600,
-                                      color: textSecondary,
-                                    ),
-                                  ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? AppColors.darkSurfaceElevated
+                                    : AppColors.lightSurfaceElevated,
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(color: borderColor, width: 0.5),
+                              ),
+                              child: Text(
+                                item.cardName?.isNotEmpty == true
+                                    ? item.cardName!
+                                    : item.paymentType.displayName,
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w600,
+                                  color: textSecondary,
                                 ),
-                                const SizedBox(width: 6),
-                                InkWell(
-                                  onTap: () {
-                                    HapticFeedback.selectionClick();
-                                    widget.onToggleFavorite();
-                                  },
-                                  borderRadius: BorderRadius.circular(4),
-                                  child: Icon(
-                                    item.isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
-                                    size: 14,
-                                    color: item.isFavorite ? AppColors.amber : textMuted,
-                                  ),
-                                ),
-                                const SizedBox(width: 5),
-                                InkWell(
-                                  onTap: () {
-                                    HapticFeedback.lightImpact();
-                                    widget.onDuplicate();
-                                  },
-                                  borderRadius: BorderRadius.circular(4),
-                                  child: Icon(
-                                    Icons.copy_rounded,
-                                    size: 13,
-                                    color: textMuted,
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
                           ],
                         ),
@@ -340,14 +285,13 @@ class _TransactionTileState extends State<TransactionTile> {
     Color textPrimary,
     Color textMuted,
     TransactionItem item,
-    bool isCompact,
     bool hideAmounts,
   ) {
     if (hideAmounts) {
       return Text(
         '₺••••',
         style: TextStyle(
-          fontSize: isCompact ? 13 : 14,
+          fontSize: 14,
           fontWeight: FontWeight.w700,
           color: textPrimary,
         ),
@@ -377,7 +321,7 @@ class _TransactionTileState extends State<TransactionTile> {
           TextSpan(
             text: integerPart,
             style: TextStyle(
-              fontSize: isCompact ? 13 : 14,
+              fontSize: 14,
               fontWeight: FontWeight.w700,
               letterSpacing: -0.4,
               color: textPrimary,

@@ -17,8 +17,6 @@ class AddExpenseSheet extends StatefulWidget {
     int installmentCount,
     bool isRecurring,
     String? cardName,
-    bool isFavorite,
-    List<String> tags,
   }) onSave;
 
   const AddExpenseSheet({
@@ -38,26 +36,12 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   late TextEditingController _amountController;
   late TextEditingController _noteController;
   late TextEditingController _cardNameController;
-  late TextEditingController _tagController;
 
   late PaymentType _paymentType;
   late ExpenseCategory _category;
   late DateTime _selectedDate;
   int _installmentCount = 1;
   bool _isRecurring = false;
-  bool _isFavorite = false;
-  late List<String> _tags;
-
-  static const List<String> _quickTags = [
-    '#market',
-    '#ulasim',
-    '#ev',
-    '#tatil',
-    '#is',
-    '#yemek',
-    '#fatura',
-    '#hediye',
-  ];
 
   @override
   void initState() {
@@ -69,14 +53,11 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
     );
     _noteController = TextEditingController(text: item?.note ?? '');
     _cardNameController = TextEditingController(text: item?.cardName ?? '');
-    _tagController = TextEditingController();
     _paymentType = item?.paymentType ?? PaymentType.creditCard;
     _category = item?.category ?? ExpenseCategory.market;
     _selectedDate = item?.date ?? DateTime.now();
     _installmentCount = item?.installmentCount ?? 1;
     _isRecurring = item?.isRecurring ?? false;
-    _isFavorite = item?.isFavorite ?? false;
-    _tags = List<String>.from(item?.tags ?? []);
   }
 
   @override
@@ -85,7 +66,6 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
     _amountController.dispose();
     _noteController.dispose();
     _cardNameController.dispose();
-    _tagController.dispose();
     super.dispose();
   }
 
@@ -121,20 +101,6 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
     }
   }
 
-  void _addTag(String rawTag) {
-    var tag = rawTag.trim();
-    if (tag.isEmpty) return;
-    if (!tag.startsWith('#')) {
-      tag = '#$tag';
-    }
-    if (!_tags.contains(tag)) {
-      setState(() {
-        _tags.add(tag);
-      });
-    }
-    _tagController.clear();
-  }
-
   void _submit() {
     if (_formKey.currentState?.validate() ?? false) {
       final amount = double.tryParse(
@@ -153,8 +119,6 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
         installmentCount: _installmentCount,
         isRecurring: _isRecurring,
         cardName: _cardNameController.text.trim(),
-        isFavorite: _isFavorite,
-        tags: _tags,
       );
 
       Navigator.pop(context);
@@ -213,14 +177,21 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                     child: ElevatedButton.icon(
                       onPressed: () => setState(() => _paymentType = PaymentType.creditCard),
                       icon: const Icon(Icons.credit_card_rounded, size: 17),
-                      label: const Text('Kredi Kartı', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                      label: const Text(
+                        'Kredi Kartı',
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _paymentType == PaymentType.creditCard
                             ? AppColors.iceBlue
-                            : (isDark ? AppColors.darkSurfaceElevated : AppColors.lightSurfaceElevated),
+                            : (isDark
+                                ? AppColors.darkSurfaceElevated
+                                : AppColors.lightSurfaceElevated),
                         foregroundColor: _paymentType == PaymentType.creditCard
                             ? Colors.white
-                            : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
+                            : (isDark
+                                ? AppColors.darkTextSecondary
+                                : AppColors.lightTextSecondary),
                         elevation: 0,
                         padding: const EdgeInsets.symmetric(vertical: 11),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -232,14 +203,21 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                     child: ElevatedButton.icon(
                       onPressed: () => setState(() => _paymentType = PaymentType.cash),
                       icon: const Icon(Icons.payments_rounded, size: 17),
-                      label: const Text('Nakit', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                      label: const Text(
+                        'Nakit',
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _paymentType == PaymentType.cash
                             ? AppColors.emerald
-                            : (isDark ? AppColors.darkSurfaceElevated : AppColors.lightSurfaceElevated),
+                            : (isDark
+                                ? AppColors.darkSurfaceElevated
+                                : AppColors.lightSurfaceElevated),
                         foregroundColor: _paymentType == PaymentType.cash
                             ? Colors.white
-                            : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
+                            : (isDark
+                                ? AppColors.darkTextSecondary
+                                : AppColors.lightTextSecondary),
                         elevation: 0,
                         padding: const EdgeInsets.symmetric(vertical: 11),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -295,7 +273,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
 
               // Kategori Seçici
               DropdownButtonFormField<ExpenseCategory>(
-                value: _category,
+                initialValue: _category,
                 isExpanded: true,
                 decoration: InputDecoration(
                   labelText: 'Kategori',
@@ -328,7 +306,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                       flex: 3,
                       child: widget.registeredCards.isNotEmpty
                           ? DropdownButtonFormField<String>(
-                              value: widget.registeredCards.any((c) => c.cardName == _cardNameController.text)
+                              initialValue: widget.registeredCards
+                                      .any((c) => c.cardName == _cardNameController.text)
                                   ? _cardNameController.text
                                   : null,
                               isExpanded: true,
@@ -336,13 +315,18 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                                 labelText: 'Kayıtlı Kart',
                                 prefixIcon: const Icon(Icons.credit_card, size: 17),
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                contentPadding:
+                                    const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                               ),
                               hint: const Text('Kart Seçin', style: TextStyle(fontSize: 12)),
                               items: widget.registeredCards.map((card) {
                                 return DropdownMenuItem(
                                   value: card.cardName,
-                                  child: Text(card.cardName, style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis),
+                                  child: Text(
+                                    card.cardName,
+                                    style: const TextStyle(fontSize: 12),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 );
                               }).toList(),
                               onChanged: (val) {
@@ -356,7 +340,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                                 hintText: 'Örn: Garanti Bonus',
                                 prefixIcon: const Icon(Icons.credit_card, size: 17),
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                contentPadding:
+                                    const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                               ),
                             ),
                     ),
@@ -364,7 +349,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                     Expanded(
                       flex: 2,
                       child: DropdownButtonFormField<int>(
-                        value: _installmentCount,
+                        initialValue: _installmentCount,
                         isExpanded: true,
                         decoration: InputDecoration(
                           labelText: 'Taksit',
@@ -416,70 +401,19 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               ),
               const SizedBox(height: 12),
 
-              // Etiket Sistemi (#Tags)
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _tagController,
-                      decoration: InputDecoration(
-                        labelText: 'Etiket Ekle (#tatil, #iş)',
-                        hintText: '#etiket',
-                        prefixIcon: const Icon(Icons.tag_rounded, size: 18),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                        suffixIcon: IconButton(
-                          icon: const Icon(Icons.add_circle_outline, size: 20),
-                          onPressed: () => _addTag(_tagController.text),
-                        ),
-                      ),
-                      onSubmitted: _addTag,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              // Hızlı Etiket Önerileri
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: _quickTags.map((tag) {
-                  final isSelected = _tags.contains(tag);
-                  return FilterChip(
-                    label: Text(tag, style: const TextStyle(fontSize: 11)),
-                    selected: isSelected,
-                    onSelected: (selected) {
-                      setState(() {
-                        if (selected) {
-                          _tags.add(tag);
-                        } else {
-                          _tags.remove(tag);
-                        }
-                      });
-                    },
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 12),
-
               // Düzenli/Aylık Sabit Ödeme Switch
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Düzenli / Sabit Ödeme', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                subtitle: const Text('Abonelik veya kira gibi her ay yinelenen gider', style: TextStyle(fontSize: 11)),
+                title: const Text(
+                  'Düzenli / Sabit Ödeme',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+                subtitle: const Text(
+                  'Abonelik veya kira gibi her ay yinelenen gider',
+                  style: TextStyle(fontSize: 11),
+                ),
                 value: _isRecurring,
                 onChanged: (val) => setState(() => _isRecurring = val),
-              ),
-
-              // Sık Kullanılan Harcama Şablonu (Favori) Switch
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Hızlı Şablon / Favorilere Ekle', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                subtitle: const Text('Ana sayfada tek tıkla yeniden oluşturmak için sakla', style: TextStyle(fontSize: 11)),
-                value: _isFavorite,
-                onChanged: (val) => setState(() => _isFavorite = val),
               ),
               const SizedBox(height: 8),
 
@@ -509,7 +443,11 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                 ),
                 child: Text(
                   isEditing ? 'Değişiklikleri Kaydet' : 'Harcamayı Ekle',
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: -0.3),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
+                  ),
                 ),
               ),
             ],

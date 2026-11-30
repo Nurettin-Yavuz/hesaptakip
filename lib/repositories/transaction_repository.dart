@@ -10,8 +10,6 @@ abstract interface class ITransactionRepository {
   Future<Result<void, StorageFailure>> saveMonthlyLimit(double limit);
   Future<Result<AppSettings, StorageFailure>> getSettings();
   Future<Result<void, StorageFailure>> saveSettings(AppSettings settings);
-  Future<Result<List<SavingsGoal>, StorageFailure>> getSavingsGoals();
-  Future<Result<void, StorageFailure>> saveSavingsGoals(List<SavingsGoal> goals);
   Future<Result<List<CreditCardInfo>, StorageFailure>> getCreditCards();
   Future<Result<void, StorageFailure>> saveCreditCards(List<CreditCardInfo> cards);
   Future<Result<void, StorageFailure>> clearAllData();
@@ -81,26 +79,6 @@ class TransactionRepository implements ITransactionRepository {
       return const Result.success(null);
     } catch (e) {
       return Result.failure(StorageFailure('Ayarlar kaydedilemedi.', e));
-    }
-  }
-
-  @override
-  Future<Result<List<SavingsGoal>, StorageFailure>> getSavingsGoals() async {
-    try {
-      final goals = await _storageService.loadSavingsGoals();
-      return Result.success(goals);
-    } catch (e) {
-      return Result.failure(StorageFailure('Tasarruf hedefleri yuklenemedi.', e));
-    }
-  }
-
-  @override
-  Future<Result<void, StorageFailure>> saveSavingsGoals(List<SavingsGoal> goals) async {
-    try {
-      await _storageService.saveSavingsGoals(goals);
-      return const Result.success(null);
-    } catch (e) {
-      return Result.failure(StorageFailure('Tasarruf hedefleri kaydedilemedi.', e));
     }
   }
 
