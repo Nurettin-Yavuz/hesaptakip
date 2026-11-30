@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'controllers/theme_controller.dart';
+import 'theme/app_theme.dart';
+import 'views/app_shell.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -49,6 +51,8 @@ class _KrediKartiHesapTakipAppState extends State<KrediKartiHesapTakipApp> {
           title: 'Hesap & Harcama Takibi',
           debugShowCheckedModeBanner: false,
           themeMode: _themeController.themeMode,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
           locale: const Locale('tr', 'TR'),
           supportedLocales: const [
             Locale('tr', 'TR'),
@@ -59,11 +63,7 @@ class _KrediKartiHesapTakipAppState extends State<KrediKartiHesapTakipApp> {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          home: const Scaffold(
-            body: Center(
-              child: Text('Hesap Takip'),
-            ),
-          ),
+          home: AppShell(themeController: _themeController),
         );
       },
     );

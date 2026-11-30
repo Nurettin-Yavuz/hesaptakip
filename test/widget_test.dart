@@ -1,4 +1,6 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hesaptakip/controllers/theme_controller.dart';
 import 'package:hesaptakip/controllers/transaction_controller.dart';
 import 'package:hesaptakip/main.dart';
 import 'package:hesaptakip/models/transaction_item.dart';
@@ -93,14 +95,72 @@ void main() {
     });
   });
 
-  group('Uygulama Başlatma Testi', () {
-    testWidgets('Uygulama tasarımsız boş tuval olarak hatasız açılır', (
+  group('Yeni Tasarım UI, Tema ve Responsive Testleri', () {
+    testWidgets('Alt navigasyon ile Harcamalar, Analiz ve Ayarlar sekmeleri ve tema geçişi çalışır', (
       WidgetTester tester,
     ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final themeController = ThemeController();
+      await themeController.initialize();
+
+      await tester.pumpWidget(KrediKartiHesapTakipApp(themeController: themeController));
+      await tester.pumpAndSettle();
+
+      expect(find.text('TOPLAM HARCAMA'), findsOneWidget);
+      expect(find.byType(NavigationBar), findsOneWidget);
+
+      await tester.tap(find.text('Analiz'));
+      await tester.pumpAndSettle();
+      expect(find.text('ÖZET METRİKLER'), findsOneWidget);
+
+      await tester.tap(find.text('Ayarlar'));
+      await tester.pumpAndSettle();
+      expect(find.text('BÜTÇE & DÖNEM'), findsOneWidget);
+      expect(find.text('Açık Tema'), findsOneWidget);
+      expect(find.text('Koyu Tema'), findsOneWidget);
+
+      final initialMode = themeController.themeMode;
+      await tester.tap(find.text('Koyu Tema'));
+      await tester.pumpAndSettle();
+      if (initialMode == ThemeMode.light) {
+        expect(themeController.themeMode, ThemeMode.dark);
+      }
+    });
+
+    testWidgets('Dar ekranda (360x640) Harcama Ekleme penceresi taşmadan açılır', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
       await tester.pumpWidget(const KrediKartiHesapTakipApp());
       await tester.pumpAndSettle();
 
-      expect(find.text('Hesap Takip'), findsOneWidget);
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Yeni Harcama'), findsOneWidget);
+      expect(find.text('Kredi Kartı'), findsWidgets);
+      expect(find.text('Nakit'), findsWidgets);
+      expect(find.text('Taksit'), findsOneWidget);
+    });
+
+    testWidgets('Geniş ekranda (1024x768) responsive NavigationRail kullanılır', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = const Size(1024, 768);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(const KrediKartiHesapTakipApp());
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(find.byType(NavigationBar), findsNothing);
     });
   });
 }

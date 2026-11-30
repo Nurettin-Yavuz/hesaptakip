@@ -1,0 +1,317 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../models/transaction_item.dart';
+import '../theme/app_theme.dart';
+import 'amount_text.dart';
+
+/// Tek yüzeyli, saç teli kenarlıklı (0.8dp), iç içe kartsız ana bütçe & ödeme oranı kartı.
+class BudgetOverviewCard extends StatelessWidget {
+  final BudgetSummary summary;
+  final VoidCallback onEditLimit;
+  final bool hideAmounts;
+
+  const BudgetOverviewCard({
+    super.key,
+    required this.summary,
+    required this.onEditLimit,
+    this.hideAmounts = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    final isOverBudget = summary.remainingBudget < 0;
+    final momChange = summary.monthOverMonthChangePercent;
+    final hasMom = summary.previousMonthTotal > 0;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: tokens.border, width: 0.8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Üst satır: Eyebrow + Limit düzenle
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Flexible(
+                child: Text(
+                  'TOPLAM HARCAMA',
+                  style: eyebrowStyle(tokens),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              InkWell(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  onEditLimit();
+                },
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Limit',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: tokens.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      AmountText(
+                        amount: summary.monthlyLimit,
+                        fontSize: 12,
+                        color: tokens.textPrimary,
+                        hideAmount: hideAmounts,
+                        showDecimals: false,
+                        integerWeight: FontWeight.w700,
+                      ),
+                      const SizedBox(width: 3),
+                      Icon(Icons.edit_outlined, size: 13, color: tokens.accent),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          // Ana tutar + MoM değişim göstergesi
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Expanded(
+                child: AmountText(
+                  amount: summary.grandTotal,
+                  fontSize: 32,
+                  color: tokens.textPrimary,
+                  hideAmount: hideAmounts,
+                ),
+              ),
+              if (hasMom && !hideAmounts)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: momChange > 0 ? tokens.dangerSubtle : tokens.cashToneSubtle,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                  child: Text(
+                    '${momChange > 0 ? '+' : ''}${momChange.toStringAsFixed(0)}% geçen ay',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: momChange > 0 ? tokens.danger : tokens.cashTone,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          // 120 FPS CustomPainter Oran & Bütçe Çubuğu (RepaintBoundary ile izole)
+          RepaintBoundary(
+            child: SizedBox(
+              height: 6,
+              width: double.infinity,
+              child: CustomPaint(
+                painter: _SegmentedRatioBarPainter(
+                  creditRatio: summary.grandTotal > 0
+                      ? (summary.creditCardTotal / summary.grandTotal).clamp(0.0, 1.0)
+                      : 0.0,
+                  usageRatio: summary.budgetUsageRatio,
+                  trackColor: tokens.surfaceElevated,
+                  cardColor: tokens.cardTone,
+                  cashColor: tokens.cashTone,
+                  dangerColor: tokens.danger,
+                  isOverBudget: isOverBudget,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Kredi Kartı / Nakit / Kalan Bütçe alt kırılımı (kutusuz, saç teli ayraçlı)
+          Row(
+            children: [
+              Expanded(
+                child: _BreakdownStat(
+                  dotColor: tokens.cardTone,
+                  label: 'Kredi Kartı',
+                  amount: summary.creditCardTotal,
+                  ratioPercent: summary.creditCardRatio,
+                  hideAmounts: hideAmounts,
+                ),
+              ),
+              Container(width: 0.8, height: 28, color: tokens.divider),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _BreakdownStat(
+                  dotColor: tokens.cashTone,
+                  label: 'Nakit',
+                  amount: summary.cashTotal,
+                  ratioPercent: summary.cashRatio,
+                  hideAmounts: hideAmounts,
+                ),
+              ),
+              Container(width: 0.8, height: 28, color: tokens.divider),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _BreakdownStat(
+                  dotColor: isOverBudget ? tokens.danger : tokens.accent,
+                  label: isOverBudget ? 'Aşım' : 'Kalan',
+                  amount: summary.remainingBudget.abs(),
+                  valueColor: isOverBudget ? tokens.danger : tokens.textPrimary,
+                  hideAmounts: hideAmounts,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BreakdownStat extends StatelessWidget {
+  final Color dotColor;
+  final String label;
+  final double amount;
+  final double? ratioPercent;
+  final Color? valueColor;
+  final bool hideAmounts;
+
+  const _BreakdownStat({
+    required this.dotColor,
+    required this.label,
+    required this.amount,
+    this.ratioPercent,
+    this.valueColor,
+    required this.hideAmounts,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                ratioPercent != null
+                    ? '$label %${ratioPercent!.toStringAsFixed(0)}'
+                    : label,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: tokens.textSecondary,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        AmountText(
+          amount: amount,
+          fontSize: 13,
+          color: valueColor ?? tokens.textPrimary,
+          hideAmount: hideAmounts,
+          showDecimals: false,
+        ),
+      ],
+    );
+  }
+}
+
+class _SegmentedRatioBarPainter extends CustomPainter {
+  final double creditRatio;
+  final double usageRatio;
+  final Color trackColor;
+  final Color cardColor;
+  final Color cashColor;
+  final Color dangerColor;
+  final bool isOverBudget;
+
+  const _SegmentedRatioBarPainter({
+    required this.creditRatio,
+    required this.usageRatio,
+    required this.trackColor,
+    required this.cardColor,
+    required this.cashColor,
+    required this.dangerColor,
+    required this.isOverBudget,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final radius = Radius.circular(size.height / 2);
+    final trackRRect = RRect.fromRectAndRadius(Offset.zero & size, radius);
+    canvas.drawRRect(trackRRect, Paint()..color = trackColor);
+
+    if (usageRatio <= 0) return;
+
+    final filledWidth = (size.width * usageRatio.clamp(0.0, 1.0)).clamp(4.0, size.width);
+    if (isOverBudget) {
+      final overRRect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(0, 0, size.width, size.height),
+        radius,
+      );
+      canvas.drawRRect(overRRect, Paint()..color = dangerColor);
+      return;
+    }
+
+    canvas.save();
+    canvas.clipRRect(trackRRect);
+
+    final cardWidth = filledWidth * creditRatio;
+    final cashWidth = filledWidth - cardWidth;
+
+    if (cardWidth > 0) {
+      canvas.drawRect(
+        Rect.fromLTWH(0, 0, cardWidth, size.height),
+        Paint()..color = cardColor,
+      );
+    }
+    if (cashWidth > 0) {
+      final gap = cardWidth > 0 ? 2.0 : 0.0;
+      canvas.drawRect(
+        Rect.fromLTWH(cardWidth + gap, 0, (cashWidth - gap).clamp(0.0, size.width), size.height),
+        Paint()..color = cashColor,
+      );
+    }
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _SegmentedRatioBarPainter oldDelegate) {
+    return oldDelegate.creditRatio != creditRatio ||
+        oldDelegate.usageRatio != usageRatio ||
+        oldDelegate.trackColor != trackColor ||
+        oldDelegate.cardColor != cardColor ||
+        oldDelegate.cashColor != cashColor ||
+        oldDelegate.dangerColor != dangerColor ||
+        oldDelegate.isOverBudget != isOverBudget;
+  }
+}
