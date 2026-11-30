@@ -379,31 +379,54 @@ class _PaymentSegmentControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
+    final isCard = selected == PaymentType.creditCard;
     return Container(
+      height: 46,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: tokens.surfaceElevated,
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: tokens.border, width: 0.7),
       ),
-      child: Row(
+      child: Stack(
         children: [
-          Expanded(
-            child: _SegmentItem(
-              label: 'Kredi Kartı',
-              dotColor: tokens.cardTone,
-              isSelected: selected == PaymentType.creditCard,
-              onTap: () => onChanged(PaymentType.creditCard),
+          AnimatedAlign(
+            alignment: isCard ? Alignment.centerLeft : Alignment.centerRight,
+            duration: context.reduceMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            child: FractionallySizedBox(
+              widthFactor: 0.5,
+              heightFactor: 1.0,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: tokens.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  border: Border.all(color: tokens.border, width: 0.7),
+                ),
+              ),
             ),
           ),
-          const SizedBox(width: 4),
-          Expanded(
-            child: _SegmentItem(
-              label: 'Nakit',
-              dotColor: tokens.cashTone,
-              isSelected: selected == PaymentType.cash,
-              onTap: () => onChanged(PaymentType.cash),
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: _SegmentItem(
+                  label: 'Kredi Kartı',
+                  dotColor: tokens.cardTone,
+                  isSelected: isCard,
+                  onTap: () => onChanged(PaymentType.creditCard),
+                ),
+              ),
+              Expanded(
+                child: _SegmentItem(
+                  label: 'Nakit',
+                  dotColor: tokens.cashTone,
+                  isSelected: !isCard,
+                  onTap: () => onChanged(PaymentType.cash),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -428,40 +451,34 @@ class _SegmentItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: context.reduceMotion
-            ? Duration.zero
-            : const Duration(milliseconds: 160),
-        curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
-        decoration: BoxDecoration(
-          color: isSelected ? tokens.surface : Colors.transparent,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          border: isSelected ? Border.all(color: tokens.border, width: 0.7) : null,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 6,
-              height: 6,
-              decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected ? tokens.textPrimary : tokens.textSecondary,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    color: isSelected ? tokens.textPrimary : tokens.textSecondary,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

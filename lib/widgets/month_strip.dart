@@ -4,8 +4,8 @@ import 'package:intl/intl.dart';
 import '../theme/app_theme.dart';
 
 /// Editoryal, minimal ay seçici şerit.
-/// 44x44 dokunma hedefleri ve azaltılmış hareket (reduced-motion) desteği ile.
-class MonthStrip extends StatelessWidget {
+/// Yönlü kayma (directional slide) geçişi, 44x44 dokunma hedefleri ve reduced-motion desteği.
+class MonthStrip extends StatefulWidget {
   final DateTime selectedMonth;
   final List<DateTime> availableMonths;
   final ValueChanged<DateTime> onMonthChanged;
@@ -20,6 +20,21 @@ class MonthStrip extends StatelessWidget {
     required this.onPrevious,
     required this.onNext,
   });
+
+  @override
+  State<MonthStrip> createState() => _MonthStripState();
+}
+
+class _MonthStripState extends State<MonthStrip> {
+  int _direction = 1;
+
+  @override
+  void didUpdateWidget(covariant MonthStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.selectedMonth != oldWidget.selectedMonth) {
+      _direction = widget.selectedMonth.isAfter(oldWidget.selectedMonth) ? 1 : -1;
+    }
+  }
 
   void _openMonthPicker(BuildContext context) {
     final tokens = context.tokens;
@@ -39,12 +54,12 @@ class MonthStrip extends StatelessWidget {
               Flexible(
                 child: ListView.separated(
                   shrinkWrap: true,
-                  itemCount: availableMonths.length,
+                  itemCount: widget.availableMonths.length,
                   separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (_, index) {
-                    final m = availableMonths[index];
-                    final isSelected =
-                        m.year == selectedMonth.year && m.month == selectedMonth.month;
+                    final m = widget.availableMonths[index];
+                    final isSelected = m.year == widget.selectedMonth.year &&
+                        m.month == widget.selectedMonth.month;
                     final label = monthFormat.format(m);
                     final capitalized =
                         label.isNotEmpty ? '${label[0].toUpperCase()}${label.substring(1)}' : label;
@@ -72,7 +87,7 @@ class MonthStrip extends StatelessWidget {
                           : null,
                       onTap: () {
                         HapticFeedback.selectionClick();
-                        onMonthChanged(m);
+                        widget.onMonthChanged(m);
                         Navigator.pop(ctx);
                       },
                     );
@@ -89,7 +104,8 @@ class MonthStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
-    final rawLabel = DateFormat('MMMM yyyy', 'tr_TR').format(selectedMonth);
+    final reduceMotion = context.reduceMotion;
+    final rawLabel = DateFormat('MMMM yyyy', 'tr_TR').format(widget.selectedMonth);
     final label = rawLabel.isNotEmpty
         ? '${rawLabel[0].toUpperCase()}${rawLabel.substring(1)}'
         : rawLabel;
@@ -102,7 +118,7 @@ class MonthStrip extends StatelessWidget {
           icon: Icons.chevron_left_rounded,
           onTap: () {
             HapticFeedback.selectionClick();
-            onPrevious();
+            widget.onPrevious();
           },
         ),
         InkWell(
@@ -116,20 +132,37 @@ class MonthStrip extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                AnimatedSwitcher(
-                  duration: context.reduceMotion
-                      ? Duration.zero
-                      : const Duration(milliseconds: 180),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeInCubic,
-                  child: Text(
-                    label,
-                    key: ValueKey<String>(label),
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.4,
-                      color: tokens.textPrimary,
+                ClipRect(
+                  child: AnimatedSwitcher(
+                    duration: reduceMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 220),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, animation) {
+                      if (reduceMotion) return child;
+                      final isIncoming = child.key == ValueKey<String>(label);
+                      final beginOffset = Offset(
+                        isIncoming ? 0.25 * _direction : -0.25 * _direction,
+                        0,
+                      );
+                      return SlideTransition(
+                        position: Tween<Offset>(
+                          begin: beginOffset,
+                          end: Offset.zero,
+                        ).animate(animation),
+                        child: FadeTransition(opacity: animation, child: child),
+                      );
+                    },
+                    child: Text(
+                      label,
+                      key: ValueKey<String>(label),
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.4,
+                        color: tokens.textPrimary,
+                      ),
                     ),
                   ),
                 ),
@@ -148,7 +181,7 @@ class MonthStrip extends StatelessWidget {
           icon: Icons.chevron_right_rounded,
           onTap: () {
             HapticFeedback.selectionClick();
-            onNext();
+            widget.onNext();
           },
         ),
       ],

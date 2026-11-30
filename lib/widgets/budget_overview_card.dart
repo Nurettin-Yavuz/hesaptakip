@@ -97,6 +97,7 @@ class BudgetOverviewCard extends StatelessWidget {
                   fontSize: 32,
                   color: tokens.textPrimary,
                   hideAmount: hideAmounts,
+                  animate: true,
                 ),
               ),
               if (hasMom && !hideAmounts)
@@ -120,24 +121,43 @@ class BudgetOverviewCard extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
-          // 120 FPS CustomPainter Oran & Bütçe Çubuğu (RepaintBoundary ile izole)
+          // 120 FPS Akıcı CustomPainter Oran & Bütçe Çubuğu (RepaintBoundary ile izole)
           RepaintBoundary(
-            child: SizedBox(
-              height: 6,
-              width: double.infinity,
-              child: CustomPaint(
-                painter: _SegmentedRatioBarPainter(
-                  creditRatio: summary.grandTotal > 0
-                      ? (summary.creditCardTotal / summary.grandTotal).clamp(0.0, 1.0)
-                      : 0.0,
-                  usageRatio: summary.budgetUsageRatio,
-                  trackColor: tokens.surfaceElevated,
-                  cardColor: tokens.cardTone,
-                  cashColor: tokens.cashTone,
-                  dangerColor: tokens.danger,
-                  isOverBudget: isOverBudget,
-                ),
-              ),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: summary.budgetUsageRatio),
+              duration: context.reduceMotion
+                  ? Duration.zero
+                  : const Duration(milliseconds: 420),
+              curve: Curves.easeOutCubic,
+              builder: (context, animatedUsage, _) {
+                final targetCreditRatio = summary.grandTotal > 0
+                    ? (summary.creditCardTotal / summary.grandTotal).clamp(0.0, 1.0)
+                    : 0.0;
+                return TweenAnimationBuilder<double>(
+                  tween: Tween<double>(end: targetCreditRatio),
+                  duration: context.reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 380),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, animatedCreditRatio, _) {
+                    return SizedBox(
+                      height: 6,
+                      width: double.infinity,
+                      child: CustomPaint(
+                        painter: _SegmentedRatioBarPainter(
+                          creditRatio: animatedCreditRatio,
+                          usageRatio: animatedUsage,
+                          trackColor: tokens.surfaceElevated,
+                          cardColor: tokens.cardTone,
+                          cashColor: tokens.cashTone,
+                          dangerColor: tokens.danger,
+                          isOverBudget: isOverBudget,
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
             ),
           ),
           const SizedBox(height: 14),

@@ -264,7 +264,27 @@ class _AppShellState extends State<AppShell> {
 
             return Scaffold(
               appBar: AppBar(
-                title: Text(_pageTitle),
+                title: AnimatedSwitcher(
+                  duration: context.reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 200),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, 0.15),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
+                    ),
+                  ),
+                  child: Text(
+                    _pageTitle,
+                    key: ValueKey<String>(_pageTitle),
+                  ),
+                ),
                 actions: [
                   IconButton(
                     tooltip: settings.hideSensitiveAmounts
@@ -276,12 +296,25 @@ class _AppShellState extends State<AppShell> {
                         settings.copyWith(hideSensitiveAmounts: !settings.hideSensitiveAmounts),
                       );
                     },
-                    icon: Icon(
-                      settings.hideSensitiveAmounts
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
-                      size: 20,
-                      color: settings.hideSensitiveAmounts ? tokens.danger : tokens.textSecondary,
+                    icon: AnimatedSwitcher(
+                      duration: context.reduceMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 220),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder: (child, animation) => ScaleTransition(
+                        scale: Tween<double>(begin: 0.72, end: 1.0).animate(animation),
+                        child: FadeTransition(opacity: animation, child: child),
+                      ),
+                      child: Icon(
+                        settings.hideSensitiveAmounts
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        key: ValueKey<bool>(settings.hideSensitiveAmounts),
+                        size: 20,
+                        color:
+                            settings.hideSensitiveAmounts ? tokens.danger : tokens.textSecondary,
+                      ),
                     ),
                   ),
                   if (_navIndex == 0)
@@ -299,10 +332,30 @@ class _AppShellState extends State<AppShell> {
                       HapticFeedback.selectionClick();
                       widget.themeController.toggleTheme();
                     },
-                    icon: Icon(
-                      isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                      size: 20,
-                      color: tokens.textSecondary,
+                    icon: AnimatedSwitcher(
+                      duration: context.reduceMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 320),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder: (child, animation) {
+                        if (context.reduceMotion) return child;
+                        final rotate = Tween<double>(begin: 0.75, end: 1.0).animate(animation);
+                        final scale = Tween<double>(begin: 0.65, end: 1.0).animate(animation);
+                        return RotationTransition(
+                          turns: rotate,
+                          child: ScaleTransition(
+                            scale: scale,
+                            child: FadeTransition(opacity: animation, child: child),
+                          ),
+                        );
+                      },
+                      child: Icon(
+                        isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                        key: ValueKey<bool>(isDark),
+                        size: 20,
+                        color: isDark ? tokens.warning : tokens.textSecondary,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 4),
@@ -392,30 +445,42 @@ class _AppShellState extends State<AppShell> {
                         ],
                       ),
                     ),
-              floatingActionButton: _navIndex == 0
-                  ? FloatingActionButton.extended(
-                      onPressed: () {
-                        HapticFeedback.lightImpact();
-                        _openEditor();
-                      },
-                      backgroundColor: tokens.accent,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      highlightElevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                      ),
-                      icon: const Icon(Icons.add_rounded, size: 20),
-                      label: const Text(
-                        'Harcama Ekle',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13.5,
-                          letterSpacing: -0.2,
+              floatingActionButton: AnimatedSwitcher(
+                duration: context.reduceMotion
+                    ? Duration.zero
+                    : const Duration(milliseconds: 220),
+                switchInCurve: Curves.easeOutBack,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) => ScaleTransition(
+                  scale: animation,
+                  child: FadeTransition(opacity: animation, child: child),
+                ),
+                child: _navIndex == 0
+                    ? FloatingActionButton.extended(
+                        key: const ValueKey<String>('add_expense_fab'),
+                        onPressed: () {
+                          HapticFeedback.lightImpact();
+                          _openEditor();
+                        },
+                        backgroundColor: tokens.accent,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        highlightElevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.md),
                         ),
-                      ),
-                    )
-                  : null,
+                        icon: const Icon(Icons.add_rounded, size: 20),
+                        label: const Text(
+                          'Harcama Ekle',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13.5,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(key: ValueKey<String>('empty_fab')),
+              ),
             );
           },
         );

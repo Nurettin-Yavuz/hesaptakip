@@ -301,6 +301,10 @@ class AnalyticsTab extends StatelessWidget {
                         height: 156,
                         child: RepaintBoundary(
                           child: PieChart(
+                            duration: context.reduceMotion
+                                ? Duration.zero
+                                : const Duration(milliseconds: 380),
+                            curve: Curves.easeOutCubic,
                             PieChartData(
                               sectionsSpace: 3,
                               centerSpaceRadius: 42,
@@ -498,12 +502,19 @@ class AnalyticsTab extends StatelessWidget {
                             const SizedBox(height: 8),
                             ClipRRect(
                               borderRadius: BorderRadius.circular(AppRadius.pill),
-                              child: LinearProgressIndicator(
-                                value: ratio,
-                                minHeight: 4,
-                                backgroundColor: tokens.surfaceElevated,
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  ratio > 0.85 ? tokens.danger : tokens.cardTone,
+                              child: TweenAnimationBuilder<double>(
+                                tween: Tween<double>(end: ratio),
+                                duration: context.reduceMotion
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 400),
+                                curve: Curves.easeOutCubic,
+                                builder: (context, animatedRatio, _) => LinearProgressIndicator(
+                                  value: animatedRatio,
+                                  minHeight: 4,
+                                  backgroundColor: tokens.surfaceElevated,
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    animatedRatio > 0.85 ? tokens.danger : tokens.cardTone,
+                                  ),
                                 ),
                               ),
                             ),
@@ -552,6 +563,7 @@ class _KpiCell extends StatelessWidget {
             fontSize: 16,
             color: valueColor ?? tokens.textPrimary,
             hideAmount: hideAmounts,
+            animate: true,
           ),
         ],
       ),

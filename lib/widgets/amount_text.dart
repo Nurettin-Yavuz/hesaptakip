@@ -3,7 +3,8 @@ import 'package:intl/intl.dart';
 import '../theme/app_theme.dart';
 
 /// Craft finansal tutar gösterimi:
-/// Parçalı tipografi (sembol + kalın tam sayı + sönük kuruş) ve Tabular Figures.
+/// Parçalı tipografi (sembol + kalın tam sayı + sönük kuruş), Tabular Figures,
+/// isteğe bağlı akıcı sayı geçişi ve gizlilik modu geçiş animasyonu.
 class AmountText extends StatelessWidget {
   final double amount;
   final double fontSize;
@@ -11,6 +12,7 @@ class AmountText extends StatelessWidget {
   final bool hideAmount;
   final bool showDecimals;
   final FontWeight integerWeight;
+  final bool animate;
 
   const AmountText({
     super.key,
@@ -20,6 +22,7 @@ class AmountText extends StatelessWidget {
     this.hideAmount = false,
     this.showDecimals = true,
     this.integerWeight = FontWeight.w700,
+    this.animate = false,
   });
 
   static final NumberFormat _formatter = NumberFormat.currency(
@@ -32,11 +35,13 @@ class AmountText extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final primaryColor = color ?? tokens.textPrimary;
-    final subtleColor = primaryColor.withValues(alpha: 0.58);
+    final reduceMotion = context.reduceMotion;
 
+    final Widget content;
     if (hideAmount) {
-      return Text(
+      content = Text(
         '₺ ••••',
+        key: const ValueKey<bool>(true),
         style: TextStyle(
           fontSize: fontSize,
           fontWeight: integerWeight,
@@ -45,10 +50,38 @@ class AmountText extends StatelessWidget {
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
       );
+    } else if (animate && !reduceMotion) {
+      content = TweenAnimationBuilder<double>(
+        key: const ValueKey<bool>(false),
+        tween: Tween<double>(end: amount),
+        duration: const Duration(milliseconds: 340),
+        curve: Curves.easeOutCubic,
+        builder: (context, animatedValue, _) =>
+            _buildRichAmount(animatedValue, primaryColor),
+      );
+    } else {
+      content = KeyedSubtree(
+        key: const ValueKey<bool>(false),
+        child: _buildRichAmount(amount, primaryColor),
+      );
     }
 
-    final isNegative = amount < 0;
-    final formatted = _formatter.format(amount.abs()).trim();
+    return AnimatedSwitcher(
+      duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 180),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: child,
+      ),
+      child: content,
+    );
+  }
+
+  Widget _buildRichAmount(double value, Color primaryColor) {
+    final subtleColor = primaryColor.withValues(alpha: 0.58);
+    final isNegative = value < 0;
+    final formatted = _formatter.format(value.abs()).trim();
     final parts = formatted.split(',');
     final integerPart = parts[0];
     final decimalPart = parts.length > 1 ? ',${parts[1]}' : ',00';

@@ -207,6 +207,7 @@ class ExpensesTab extends StatelessWidget {
                   itemBuilder: (context, index) {
                     final item = transactions[index];
                     return ExpenseRow(
+                      index: index,
                       item: item,
                       hideAmounts: hideAmounts,
                       onTap: () => onOpenEditor(item),

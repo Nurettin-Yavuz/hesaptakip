@@ -194,40 +194,62 @@ class _SettingsTabState extends State<SettingsTab> {
                     ),
                     const SizedBox(height: 10),
                     Container(
+                      height: 44,
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
                         color: tokens.surfaceElevated,
                         borderRadius: BorderRadius.circular(AppRadius.md),
                         border: Border.all(color: tokens.border, width: 0.7),
                       ),
-                      child: Row(
+                      child: Stack(
                         children: [
-                          Expanded(
-                            child: _ThemeOption(
-                              label: 'Açık Tema',
-                              icon: Icons.light_mode_outlined,
-                              selected: !isDark,
-                              onTap: () {
-                                if (isDark) {
-                                  HapticFeedback.selectionClick();
-                                  widget.themeController.toggleTheme();
-                                }
-                              },
+                          AnimatedAlign(
+                            alignment: isDark ? Alignment.centerRight : Alignment.centerLeft,
+                            duration: context.reduceMotion
+                                ? Duration.zero
+                                : const Duration(milliseconds: 220),
+                            curve: Curves.easeOutCubic,
+                            child: FractionallySizedBox(
+                              widthFactor: 0.5,
+                              heightFactor: 1.0,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: tokens.surface,
+                                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                                  border: Border.all(color: tokens.border, width: 0.7),
+                                ),
+                              ),
                             ),
                           ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: _ThemeOption(
-                              label: 'Koyu Tema',
-                              icon: Icons.dark_mode_outlined,
-                              selected: isDark,
-                              onTap: () {
-                                if (!isDark) {
-                                  HapticFeedback.selectionClick();
-                                  widget.themeController.toggleTheme();
-                                }
-                              },
-                            ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _ThemeOption(
+                                  label: 'Açık Tema',
+                                  icon: Icons.light_mode_outlined,
+                                  selected: !isDark,
+                                  onTap: () {
+                                    if (isDark) {
+                                      HapticFeedback.selectionClick();
+                                      widget.themeController.toggleTheme();
+                                    }
+                                  },
+                                ),
+                              ),
+                              Expanded(
+                                child: _ThemeOption(
+                                  label: 'Koyu Tema',
+                                  icon: Icons.dark_mode_outlined,
+                                  selected: isDark,
+                                  onTap: () {
+                                    if (!isDark) {
+                                      HapticFeedback.selectionClick();
+                                      widget.themeController.toggleTheme();
+                                    }
+                                  },
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -365,40 +387,34 @@ class _ThemeOption extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: context.reduceMotion
-            ? Duration.zero
-            : const Duration(milliseconds: 160),
-        curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-        decoration: BoxDecoration(
-          color: selected ? tokens.surface : Colors.transparent,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          border: selected ? Border.all(color: tokens.border, width: 0.7) : null,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 16,
-              color: selected ? tokens.accent : tokens.textSecondary,
-            ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: selected ? tokens.textPrimary : tokens.textSecondary,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: selected ? tokens.accent : tokens.textSecondary,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: selected ? tokens.textPrimary : tokens.textSecondary,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

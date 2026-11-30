@@ -12,6 +12,7 @@ class ExpenseRow extends StatefulWidget {
   final VoidCallback onTap;
   final VoidCallback onDelete;
   final bool hideAmounts;
+  final int index;
 
   const ExpenseRow({
     super.key,
@@ -19,6 +20,7 @@ class ExpenseRow extends StatefulWidget {
     required this.onTap,
     required this.onDelete,
     this.hideAmounts = false,
+    this.index = 0,
   });
 
   @override
@@ -78,7 +80,7 @@ class _ExpenseRowState extends State<ExpenseRow> {
     final sourceLabel =
         item.cardName?.isNotEmpty == true ? item.cardName! : item.paymentType.displayName;
 
-    return RepaintBoundary(
+    final rowContent = RepaintBoundary(
       child: Dismissible(
         key: ValueKey<String>(item.id),
         direction: DismissDirection.endToStart,
@@ -186,6 +188,23 @@ class _ExpenseRowState extends State<ExpenseRow> {
           ),
         ),
       ),
+    );
+
+    if (context.reduceMotion) return rowContent;
+
+    final staggerMs = 190 + (widget.index.clamp(0, 8) * 28);
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0.0, end: 1.0),
+      duration: Duration(milliseconds: staggerMs),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) => Opacity(
+        opacity: value,
+        child: Transform.translate(
+          offset: Offset(0, 10 * (1 - value)),
+          child: child,
+        ),
+      ),
+      child: rowContent,
     );
   }
 
