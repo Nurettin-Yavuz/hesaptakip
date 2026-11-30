@@ -170,18 +170,9 @@ class ExpensesTab extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Bu dönem için yeni bir harcama ekleyerek takibe başlayabilirsiniz.',
+                      'Bu dönem için sağ alttaki butondan yeni harcama ekleyerek takibe başlayabilirsiniz.',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 13, color: tokens.textSecondary),
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton.icon(
-                      onPressed: () {
-                        HapticFeedback.lightImpact();
-                        onOpenEditor();
-                      },
-                      icon: const Icon(Icons.add_rounded, size: 18),
-                      label: const Text('Harcama Ekle'),
                     ),
                   ],
                 ),
