@@ -24,14 +24,104 @@ class ExpensesTab extends StatelessWidget {
     required this.onOpenEditor,
   });
 
+  void _openCategorySheet(BuildContext context) {
+    final tokens = context.tokens;
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('KATEGORİ FİLTRESİ', style: eyebrowStyle(tokens)),
+              const SizedBox(height: 10),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                      title: Text(
+                        'Tüm Kategoriler',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: controller.selectedCategoryFilter == null
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: controller.selectedCategoryFilter == null
+                              ? tokens.accent
+                              : tokens.textPrimary,
+                        ),
+                      ),
+                      trailing: controller.selectedCategoryFilter == null
+                          ? Container(
+                              width: 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: tokens.accent,
+                                shape: BoxShape.circle,
+                              ),
+                            )
+                          : null,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        controller.setCategoryFilter(null);
+                        Navigator.pop(ctx);
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ...ExpenseCategory.values.map((cat) {
+                      final selected = controller.selectedCategoryFilter == cat;
+                      return ListTile(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                        title: Text(
+                          cat.title,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                            color: selected ? tokens.accent : tokens.textPrimary,
+                          ),
+                        ),
+                        trailing: selected
+                            ? Container(
+                                width: 7,
+                                height: 7,
+                                decoration: BoxDecoration(
+                                  color: tokens.accent,
+                                  shape: BoxShape.circle,
+                                ),
+                              )
+                            : null,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          controller.setCategoryFilter(cat);
+                          Navigator.pop(ctx);
+                        },
+                      );
+                    }),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final summary = controller.summary;
     final transactions = controller.filteredTransactions;
     final hideAmounts = controller.settings.hideSensitiveAmounts;
+    final currencySymbol = controller.settings.currencySymbol;
+    final selectedCat = controller.selectedCategoryFilter;
 
     return CustomScrollView(
+      key: const PageStorageKey<String>('expenses_tab_scroll'),
       slivers: [
         SliverPadding(
           padding: EdgeInsets.fromLTRB(horizontalGutter, 4, horizontalGutter, 0),
@@ -50,6 +140,7 @@ class ExpensesTab extends StatelessWidget {
                   summary: summary,
                   onEditLimit: onEditLimit,
                   hideAmounts: hideAmounts,
+                  currencySymbol: currencySymbol,
                 ),
                 const SizedBox(height: AppSpacing.md),
                 DailyPulseStrip(
@@ -113,6 +204,12 @@ class ExpensesTab extends StatelessWidget {
                         dotColor: tokens.cashTone,
                         selected: controller.selectedFilter == FilterPaymentType.cash,
                         onTap: () => controller.setFilter(FilterPaymentType.cash),
+                      ),
+                      const SizedBox(width: 6),
+                      _FilterPill(
+                        label: selectedCat != null ? selectedCat.title : 'Kategori',
+                        selected: selectedCat != null,
+                        onTap: () => _openCategorySheet(context),
                       ),
                       const SizedBox(width: 6),
                       _FilterPill(
@@ -189,36 +286,56 @@ class ExpensesTab extends StatelessWidget {
         else
           SliverPadding(
             padding: EdgeInsets.symmetric(horizontal: horizontalGutter),
-            sliver: SliverToBoxAdapter(
-              child: Material(
-                color: tokens.surface,
-                clipBehavior: Clip.antiAlias,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                  side: BorderSide(color: tokens.border, width: 0.8),
-                ),
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: transactions.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1, indent: 34),
-                  itemBuilder: (context, index) {
-                    final item = transactions[index];
-                    return ExpenseRow(
-                      index: index,
-                      item: item,
-                      hideAmounts: hideAmounts,
-                      onTap: () => onOpenEditor(item),
-                      onDelete: () => controller.deleteTransaction(item.id),
-                      onDeleteSeries: item.installmentCount > 1 && item.installmentGroupId != null
-                          ? () => controller.deleteInstallmentGroup(item.installmentGroupId!)
-                          : item.isRecurring
-                              ? () => controller.stopRecurringSeries(item)
-                              : null,
-                    );
-                  },
-                ),
-              ),
+            sliver: SliverList.builder(
+              itemCount: transactions.length,
+              itemBuilder: (context, index) {
+                final item = transactions[index];
+                final isFirst = index == 0;
+                final isLast = index == transactions.length - 1;
+                final borderRadius = BorderRadius.vertical(
+                  top: isFirst ? const Radius.circular(AppRadius.lg) : Radius.zero,
+                  bottom: isLast ? const Radius.circular(AppRadius.lg) : Radius.zero,
+                );
+
+                return DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: tokens.surface,
+                    borderRadius: borderRadius,
+                    border: Border(
+                      left: BorderSide(color: tokens.border, width: 0.8),
+                      right: BorderSide(color: tokens.border, width: 0.8),
+                      top: isFirst
+                          ? BorderSide(color: tokens.border, width: 0.8)
+                          : BorderSide.none,
+                      bottom: isLast
+                          ? BorderSide(color: tokens.border, width: 0.8)
+                          : BorderSide.none,
+                    ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: borderRadius,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ExpenseRow(
+                          index: index,
+                          item: item,
+                          hideAmounts: hideAmounts,
+                          currencySymbol: currencySymbol,
+                          onTap: () => onOpenEditor(item),
+                          onDelete: () => controller.deleteTransaction(item.id),
+                          onDeleteSeries: item.installmentCount > 1 && item.installmentGroupId != null
+                              ? () => controller.deleteInstallmentGroup(item.installmentGroupId!)
+                              : item.isRecurring
+                                  ? () => controller.stopRecurringSeries(item)
+                                  : null,
+                        ),
+                        if (!isLast) const Divider(height: 1, indent: 34),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
           ),
 

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
+import '../core/error/failures.dart';
 import '../models/transaction_item.dart';
 import '../repositories/transaction_repository.dart';
 import '../services/storage_service.dart';
@@ -17,6 +18,7 @@ class TransactionController extends ChangeNotifier {
   AppSettings _settings = const AppSettings();
   double _monthlyLimit = 30000.0;
   bool _isLoading = true;
+  String? _lastError;
 
   FilterPaymentType _selectedFilter = FilterPaymentType.all;
   String _searchQuery = '';
@@ -37,6 +39,7 @@ class TransactionController extends ChangeNotifier {
   ITransactionRepository get repository => _repository;
 
   bool get isLoading => _isLoading;
+  String? get lastError => _lastError;
   AppSettings get settings => _settings;
   double get monthlyLimit => _monthlyLimit;
   FilterPaymentType get selectedFilter => _selectedFilter;
@@ -67,24 +70,42 @@ class TransactionController extends ChangeNotifier {
     return recurringTransactions.fold(0.0, (sum, item) => sum + item.amount);
   }
 
-  List<TransactionItem> get currentMonthTransactions {
-    final startOfMonth = DateTime(_selectedMonth.year, _selectedMonth.month, 1);
-    final endOfMonth = DateTime(_selectedMonth.year, _selectedMonth.month + 1, 0, 23, 59, 59);
+  /// Seçili ay için hesap kesim gününe (cutOffDay) göre dönem başlangıç ve bitişini döndürür.
+  ({DateTime start, DateTime end}) periodRangeForMonth(DateTime monthAnchor) {
+    final cutOff = _settings.cutOffDay.clamp(1, 31);
+    if (cutOff <= 1) {
+      final start = DateTime(monthAnchor.year, monthAnchor.month, 1);
+      final end = DateTime(monthAnchor.year, monthAnchor.month + 1, 0, 23, 59, 59);
+      return (start: start, end: end);
+    }
 
+    final lastDayInStartMonth =
+        DateTime(monthAnchor.year, monthAnchor.month + 1, 0).day;
+    final startDay = cutOff > lastDayInStartMonth ? lastDayInStartMonth : cutOff;
+    final start = DateTime(monthAnchor.year, monthAnchor.month, startDay);
+
+    final nextMonthAnchor = DateTime(monthAnchor.year, monthAnchor.month + 1, 1);
+    final lastDayInNextMonth =
+        DateTime(nextMonthAnchor.year, nextMonthAnchor.month + 1, 0).day;
+    final nextCutOffDay = cutOff > lastDayInNextMonth ? lastDayInNextMonth : cutOff;
+    final nextStart =
+        DateTime(nextMonthAnchor.year, nextMonthAnchor.month, nextCutOffDay);
+    final end = nextStart.subtract(const Duration(seconds: 1));
+    return (start: start, end: end);
+  }
+
+  List<TransactionItem> get currentMonthTransactions {
+    final range = periodRangeForMonth(_selectedMonth);
     return _transactions.where((item) {
-      return item.date.isAfter(startOfMonth.subtract(const Duration(seconds: 1))) &&
-          item.date.isBefore(endOfMonth.add(const Duration(seconds: 1)));
+      return !item.date.isBefore(range.start) && !item.date.isAfter(range.end);
     }).toList();
   }
 
   List<TransactionItem> get previousMonthTransactions {
     final prevMonth = DateTime(_selectedMonth.year, _selectedMonth.month - 1, 1);
-    final startOfPrevMonth = DateTime(prevMonth.year, prevMonth.month, 1);
-    final endOfPrevMonth = DateTime(prevMonth.year, prevMonth.month + 1, 0, 23, 59, 59);
-
+    final range = periodRangeForMonth(prevMonth);
     return _transactions.where((item) {
-      return item.date.isAfter(startOfPrevMonth.subtract(const Duration(seconds: 1))) &&
-          item.date.isBefore(endOfPrevMonth.add(const Duration(seconds: 1)));
+      return !item.date.isBefore(range.start) && !item.date.isAfter(range.end);
     }).toList();
   }
 
@@ -163,17 +184,29 @@ class TransactionController extends ChangeNotifier {
       }
     }
 
-    final daysInMonth = DateTime(_selectedMonth.year, _selectedMonth.month + 1, 0).day;
+    final range = periodRangeForMonth(_selectedMonth);
+    final daysInPeriod =
+        (DateTime(range.end.year, range.end.month, range.end.day)
+                    .difference(DateTime(range.start.year, range.start.month, range.start.day))
+                    .inDays +
+                1)
+            .clamp(1, 31);
     final now = DateTime.now();
-    final isCurrentRealMonth = now.year == _selectedMonth.year && now.month == _selectedMonth.month;
-    final currentDay = isCurrentRealMonth ? now.day : daysInMonth;
+    final isCurrentRealPeriod = !now.isBefore(range.start) && !now.isAfter(range.end);
+    final currentDay = isCurrentRealPeriod
+        ? (DateTime(now.year, now.month, now.day)
+                    .difference(DateTime(range.start.year, range.start.month, range.start.day))
+                    .inDays +
+                1)
+            .clamp(1, daysInPeriod)
+        : daysInPeriod;
 
     return BudgetSummary(
       creditCardTotal: ccTotal,
       debitCardTotal: debitTotal,
       cashTotal: cashTotal,
       monthlyLimit: _monthlyLimit,
-      daysInMonth: daysInMonth,
+      daysInMonth: daysInPeriod,
       currentDay: currentDay,
       previousMonthTotal: previousMonthTotal,
     );
@@ -247,20 +280,39 @@ class TransactionController extends ChangeNotifier {
     return list;
   }
 
+  void clearError() {
+    if (_lastError != null) {
+      _lastError = null;
+      notifyListeners();
+    }
+  }
+
+  void _recordIfFailure(Result<dynamic, StorageFailure> result) {
+    if (result.isFailure) {
+      _lastError = result.failureOrNull?.message ?? 'Depolama işlemi başarısız oldu.';
+      notifyListeners();
+    }
+  }
+
   Future<void> initialize() async {
     _isLoading = true;
+    _lastError = null;
     notifyListeners();
 
     final txRes = await _repository.getTransactions();
+    _recordIfFailure(txRes);
     _transactions = txRes.dataOrNull ?? [];
 
     final limitRes = await _repository.getMonthlyLimit();
+    _recordIfFailure(limitRes);
     _monthlyLimit = limitRes.dataOrNull ?? 30000.0;
 
     final settingsRes = await _repository.getSettings();
+    _recordIfFailure(settingsRes);
     _settings = settingsRes.dataOrNull ?? const AppSettings();
 
     final cardsRes = await _repository.getCreditCards();
+    _recordIfFailure(cardsRes);
     _creditCards = cardsRes.dataOrNull ?? [];
 
     await _ensureRecurringForMonth(_selectedMonth, persist: true);
@@ -355,7 +407,7 @@ class TransactionController extends ChangeNotifier {
     _transactions.addAll(newItems);
     _transactions.sort((a, b) => b.date.compareTo(a.date));
     if (persist) {
-      await _repository.saveTransactions(_transactions);
+      _recordIfFailure(await _repository.saveTransactions(_transactions));
     }
     return true;
   }
@@ -498,7 +550,7 @@ class TransactionController extends ChangeNotifier {
 
     _transactions.sort((a, b) => b.date.compareTo(a.date));
     notifyListeners();
-    await _repository.saveTransactions(_transactions);
+    _recordIfFailure(await _repository.saveTransactions(_transactions));
   }
 
   Future<void> updateTransaction(TransactionItem updatedItem) async {
@@ -511,7 +563,7 @@ class TransactionController extends ChangeNotifier {
       _transactions[index] = itemToSave;
       _transactions.sort((a, b) => b.date.compareTo(a.date));
       notifyListeners();
-      await _repository.saveTransactions(_transactions);
+      _recordIfFailure(await _repository.saveTransactions(_transactions));
     }
   }
 
@@ -527,19 +579,19 @@ class TransactionController extends ChangeNotifier {
         _settings = _settings.copyWith(
           skippedRecurringKeys: [..._settings.skippedRecurringKeys, skipKey],
         );
-        await _repository.saveSettings(_settings);
+        _recordIfFailure(await _repository.saveSettings(_settings));
       }
     }
 
     notifyListeners();
-    await _repository.saveTransactions(_transactions);
+    _recordIfFailure(await _repository.saveTransactions(_transactions));
   }
 
   /// Aynı taksit planındaki tüm aylara yayılmış taksitleri siler.
   Future<void> deleteInstallmentGroup(String groupId) async {
     _transactions.removeWhere((e) => e.installmentGroupId == groupId);
     notifyListeners();
-    await _repository.saveTransactions(_transactions);
+    _recordIfFailure(await _repository.saveTransactions(_transactions));
   }
 
   /// Sabit ödemeyi bu aydan itibaren durdurur: bu ve sonraki aylardaki kopyaları siler,
@@ -562,7 +614,7 @@ class TransactionController extends ChangeNotifier {
     }
 
     notifyListeners();
-    await _repository.saveTransactions(_transactions);
+    _recordIfFailure(await _repository.saveTransactions(_transactions));
   }
 
   Future<void> addCreditCard({
@@ -584,13 +636,13 @@ class TransactionController extends ChangeNotifier {
     );
     _creditCards.add(card);
     notifyListeners();
-    await _repository.saveCreditCards(_creditCards);
+    _recordIfFailure(await _repository.saveCreditCards(_creditCards));
   }
 
   Future<void> deleteCreditCard(String cardId) async {
     _creditCards.removeWhere((c) => c.id == cardId);
     notifyListeners();
-    await _repository.saveCreditCards(_creditCards);
+    _recordIfFailure(await _repository.saveCreditCards(_creditCards));
   }
 
   Future<void> clearAllTransactions() async {
@@ -602,22 +654,22 @@ class TransactionController extends ChangeNotifier {
     _searchQuery = '';
     if (_settings.skippedRecurringKeys.isNotEmpty) {
       _settings = _settings.copyWith(skippedRecurringKeys: const []);
-      await _repository.saveSettings(_settings);
+      _recordIfFailure(await _repository.saveSettings(_settings));
     }
     notifyListeners();
-    await _repository.clearAllData();
+    _recordIfFailure(await _repository.clearAllData());
   }
 
   Future<void> updateMonthlyLimit(double newLimit) async {
     _monthlyLimit = newLimit;
     notifyListeners();
-    await _repository.saveMonthlyLimit(newLimit);
+    _recordIfFailure(await _repository.saveMonthlyLimit(newLimit));
   }
 
   Future<void> updateSettings(AppSettings newSettings) async {
     _settings = newSettings;
     notifyListeners();
-    await _repository.saveSettings(newSettings);
+    _recordIfFailure(await _repository.saveSettings(newSettings));
   }
 
   static String _escapeCsv(String value) {

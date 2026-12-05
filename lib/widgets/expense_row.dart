@@ -14,6 +14,7 @@ class ExpenseRow extends StatefulWidget {
   final VoidCallback? onDeleteSeries;
   final bool hideAmounts;
   final int index;
+  final String currencySymbol;
 
   const ExpenseRow({
     super.key,
@@ -23,6 +24,7 @@ class ExpenseRow extends StatefulWidget {
     this.onDeleteSeries,
     this.hideAmounts = false,
     this.index = 0,
+    this.currencySymbol = '₺',
   });
 
   @override
@@ -224,6 +226,7 @@ class _ExpenseRowState extends State<ExpenseRow> {
                       fontSize: 15,
                       color: tokens.textPrimary,
                       hideAmount: widget.hideAmounts,
+                      currencySymbol: widget.currencySymbol,
                     ),
                   ],
                 ),

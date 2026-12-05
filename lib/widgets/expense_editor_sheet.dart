@@ -9,6 +9,7 @@ import '../theme/app_theme.dart';
 class ExpenseEditorSheet extends StatefulWidget {
   final TransactionItem? existingItem;
   final List<CreditCardInfo> registeredCards;
+  final String currencySymbol;
   final void Function({
     required String title,
     required double amount,
@@ -25,6 +26,7 @@ class ExpenseEditorSheet extends StatefulWidget {
     super.key,
     this.existingItem,
     this.registeredCards = const [],
+    this.currencySymbol = '₺',
     required this.onSave,
   });
 
@@ -199,10 +201,10 @@ class _ExpenseEditorSheetState extends State<ExpenseEditorSheet> {
                   controller: _amountController,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
-                    labelText: 'Tutar (₺)',
+                  decoration: InputDecoration(
+                    labelText: 'Tutar (${widget.currencySymbol})',
                     hintText: '0,00',
-                    prefixText: '₺ ',
+                    prefixText: '${widget.currencySymbol} ',
                   ),
                   validator: (val) {
                     if (val == null || val.trim().isEmpty) {
@@ -315,7 +317,7 @@ class _ExpenseEditorSheetState extends State<ExpenseEditorSheet> {
                             double.tryParse(value.text.replaceAll(',', '.').trim()) ?? 0.0;
                         final perMonth = total > 0 ? total / _installmentCount : 0.0;
                         final previewText = total > 0
-                            ? 'Aylık ₺${perMonth.toStringAsFixed(2)} x $_installmentCount ay olarak otomatik dağıtılacak'
+                            ? 'Aylık ${widget.currencySymbol}${perMonth.toStringAsFixed(2)} x $_installmentCount ay olarak otomatik dağıtılacak'
                             : 'Girilen toplam tutar $_installmentCount aya otomatik bölünür';
                         return Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),

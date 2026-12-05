@@ -31,11 +31,26 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     _controller = TransactionController();
+    _controller.addListener(_onControllerChanged);
     _controller.initialize();
+  }
+
+  void _onControllerChanged() {
+    final err = _controller.lastError;
+    if (err != null && mounted) {
+      _controller.clearError();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(err)),
+        );
+      });
+    }
   }
 
   @override
   void dispose() {
+    _controller.removeListener(_onControllerChanged);
     _searchController.dispose();
     _controller.dispose();
     super.dispose();
@@ -48,6 +63,7 @@ class _AppShellState extends State<AppShell> {
       builder: (ctx) => ExpenseEditorSheet(
         existingItem: itemToEdit,
         registeredCards: _controller.creditCards,
+        currencySymbol: _controller.settings.currencySymbol,
         onSave: ({
           required String title,
           required double amount,
@@ -109,6 +125,7 @@ class _AppShellState extends State<AppShell> {
       context: context,
       builder: (_) => _EditLimitDialog(
         initialLimit: _controller.monthlyLimit,
+        currencySymbol: _controller.settings.currencySymbol,
         onSave: (parsed) => _controller.updateMonthlyLimit(parsed),
       ),
     );
@@ -203,36 +220,26 @@ class _AppShellState extends State<AppShell> {
               alignment: Alignment.topCenter,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 680),
-                child: AnimatedSwitcher(
-                  duration: context.reduceMotion
-                      ? Duration.zero
-                      : const Duration(milliseconds: 200),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeInCubic,
-                  child: KeyedSubtree(
-                    key: ValueKey<int>(_navIndex),
-                    child: IndexedStack(
-                      index: _navIndex,
-                      children: [
-                        ExpensesTab(
-                          controller: _controller,
-                          searchController: _searchController,
-                          horizontalGutter: gutter,
-                          onEditLimit: _openEditLimitDialog,
-                          onOpenEditor: _openEditor,
-                        ),
-                        AnalyticsTab(
-                          controller: _controller,
-                          horizontalGutter: gutter,
-                        ),
-                        SettingsTab(
-                          controller: _controller,
-                          themeController: widget.themeController,
-                          horizontalGutter: gutter,
-                        ),
-                      ],
+                child: IndexedStack(
+                  index: _navIndex,
+                  children: [
+                    ExpensesTab(
+                      controller: _controller,
+                      searchController: _searchController,
+                      horizontalGutter: gutter,
+                      onEditLimit: _openEditLimitDialog,
+                      onOpenEditor: _openEditor,
                     ),
-                  ),
+                    AnalyticsTab(
+                      controller: _controller,
+                      horizontalGutter: gutter,
+                    ),
+                    SettingsTab(
+                      controller: _controller,
+                      themeController: widget.themeController,
+                      horizontalGutter: gutter,
+                    ),
+                  ],
                 ),
               ),
             );
@@ -466,10 +473,12 @@ class _AppShellState extends State<AppShell> {
 
 class _EditLimitDialog extends StatefulWidget {
   final double initialLimit;
+  final String currencySymbol;
   final ValueChanged<double> onSave;
 
   const _EditLimitDialog({
     required this.initialLimit,
+    this.currencySymbol = '₺',
     required this.onSave,
   });
 
@@ -508,10 +517,10 @@ class _EditLimitDialogState extends State<_EditLimitDialog> {
       content: TextField(
         controller: _limitCtrl,
         keyboardType: TextInputType.number,
-        decoration: const InputDecoration(
-          labelText: 'Hedef Bütçe (₺)',
+        decoration: InputDecoration(
+          labelText: 'Hedef Bütçe (${widget.currencySymbol})',
           hintText: 'Örn: 30000',
-          prefixText: '₺ ',
+          prefixText: '${widget.currencySymbol} ',
         ),
       ),
       actions: [

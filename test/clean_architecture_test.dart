@@ -151,5 +151,16 @@ void main() {
       expect(controller.monthlyLimit, equals(30000.0));
       expect(controller.repository, equals(repository));
     });
+
+    test('TransactionController depolama hatasinda lastError doldurur ve temizler', () async {
+      final failingRepo = TransactionRepository(storageService: FailingStorageService());
+      final controller = TransactionController(repository: failingRepo);
+
+      await controller.initialize();
+      expect(controller.lastError, isNotNull);
+
+      controller.clearError();
+      expect(controller.lastError, isNull);
+    });
   });
 }

@@ -9,12 +9,14 @@ class BudgetOverviewCard extends StatelessWidget {
   final BudgetSummary summary;
   final VoidCallback onEditLimit;
   final bool hideAmounts;
+  final String currencySymbol;
 
   const BudgetOverviewCard({
     super.key,
     required this.summary,
     required this.onEditLimit,
     this.hideAmounts = false,
+    this.currencySymbol = '₺',
   });
 
   @override
@@ -78,6 +80,7 @@ class BudgetOverviewCard extends StatelessWidget {
                         hideAmount: hideAmounts,
                         showDecimals: false,
                         integerWeight: FontWeight.w700,
+                        currencySymbol: currencySymbol,
                       ),
                       const SizedBox(width: 3),
                       Icon(Icons.edit_outlined, size: 13, color: tokens.accent),
@@ -101,6 +104,7 @@ class BudgetOverviewCard extends StatelessWidget {
                   color: tokens.textPrimary,
                   hideAmount: hideAmounts,
                   animate: true,
+                  currencySymbol: currencySymbol,
                 ),
               ),
               if (hasMom && !hideAmounts)
@@ -141,6 +145,7 @@ class BudgetOverviewCard extends StatelessWidget {
                 color: isOverBudget ? tokens.danger : tokens.textPrimary,
                 hideAmount: hideAmounts,
                 showDecimals: false,
+                currencySymbol: currencySymbol,
               ),
             ],
           ),
@@ -187,6 +192,7 @@ class BudgetOverviewCard extends StatelessWidget {
                   amount: summary.creditCardTotal,
                   ratioPercent: summary.creditCardRatio,
                   hideAmounts: hideAmounts,
+                  currencySymbol: currencySymbol,
                 ),
               ),
               Container(width: 0.8, height: 28, color: tokens.divider),
@@ -198,6 +204,7 @@ class BudgetOverviewCard extends StatelessWidget {
                   amount: summary.debitCardTotal,
                   ratioPercent: summary.debitCardRatio,
                   hideAmounts: hideAmounts,
+                  currencySymbol: currencySymbol,
                 ),
               ),
               Container(width: 0.8, height: 28, color: tokens.divider),
@@ -209,6 +216,7 @@ class BudgetOverviewCard extends StatelessWidget {
                   amount: summary.cashTotal,
                   ratioPercent: summary.cashRatio,
                   hideAmounts: hideAmounts,
+                  currencySymbol: currencySymbol,
                 ),
               ),
             ],
@@ -225,6 +233,7 @@ class _BreakdownStat extends StatelessWidget {
   final double amount;
   final double ratioPercent;
   final bool hideAmounts;
+  final String currencySymbol;
 
   const _BreakdownStat({
     required this.dotColor,
@@ -232,6 +241,7 @@ class _BreakdownStat extends StatelessWidget {
     required this.amount,
     required this.ratioPercent,
     required this.hideAmounts,
+    required this.currencySymbol,
   });
 
   @override
@@ -269,6 +279,7 @@ class _BreakdownStat extends StatelessWidget {
           color: tokens.textPrimary,
           hideAmount: hideAmounts,
           showDecimals: false,
+          currencySymbol: currencySymbol,
         ),
       ],
     );

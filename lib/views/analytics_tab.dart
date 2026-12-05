@@ -19,6 +19,7 @@ class AnalyticsTab extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (_) => _AddCardDialog(
+        currencySymbol: controller.settings.currencySymbol,
         onAdd: ({
           required String cardName,
           required String bankName,
@@ -43,11 +44,13 @@ class AnalyticsTab extends StatelessWidget {
     final tokens = context.tokens;
     final summary = controller.summary;
     final hideAmounts = controller.settings.hideSensitiveAmounts;
+    final currencySymbol = controller.settings.currencySymbol;
     final topCategory = controller.topExpenseCategory;
     final peakExpense = controller.peakExpense;
     final isProjectedOver = summary.projectedMonthEndTotal > summary.monthlyLimit;
 
     return SingleChildScrollView(
+      key: const PageStorageKey<String>('analytics_tab_scroll'),
       padding: EdgeInsets.fromLTRB(horizontalGutter, 8, horizontalGutter, 32),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -72,6 +75,7 @@ class AnalyticsTab extends StatelessWidget {
                           label: 'Günlük Güvenli Tavan',
                           amount: summary.dailySafeBudget,
                           hideAmounts: hideAmounts,
+                          currencySymbol: currencySymbol,
                         ),
                       ),
                       VerticalDivider(width: 1, thickness: 0.7, color: tokens.divider),
@@ -81,6 +85,7 @@ class AnalyticsTab extends StatelessWidget {
                           amount: summary.projectedMonthEndTotal,
                           valueColor: isProjectedOver ? tokens.danger : tokens.cashTone,
                           hideAmounts: hideAmounts,
+                          currencySymbol: currencySymbol,
                         ),
                       ),
                     ],
@@ -95,6 +100,7 @@ class AnalyticsTab extends StatelessWidget {
                           label: 'Bu Haftaki Harcama',
                           amount: controller.thisWeekTotal,
                           hideAmounts: hideAmounts,
+                          currencySymbol: currencySymbol,
                         ),
                       ),
                       VerticalDivider(width: 1, thickness: 0.7, color: tokens.divider),
@@ -104,6 +110,7 @@ class AnalyticsTab extends StatelessWidget {
                           amount: controller.recurringMonthlyTotal,
                           valueColor: tokens.warning,
                           hideAmounts: hideAmounts,
+                          currencySymbol: currencySymbol,
                         ),
                       ),
                     ],
@@ -157,6 +164,7 @@ class AnalyticsTab extends StatelessWidget {
                               fontSize: 13,
                               color: tokens.accent,
                               hideAmount: hideAmounts,
+                              currencySymbol: currencySymbol,
                             ),
                           ],
                         ],
@@ -193,6 +201,7 @@ class AnalyticsTab extends StatelessWidget {
                               fontSize: 13,
                               color: tokens.danger,
                               hideAmount: hideAmounts,
+                              currencySymbol: currencySymbol,
                             ),
                           ],
                         ],
@@ -293,18 +302,21 @@ class AnalyticsTab extends StatelessWidget {
                             label: 'Kredi Kartı',
                             amount: summary.creditCardTotal,
                             hideAmounts: hideAmounts,
+                            currencySymbol: currencySymbol,
                           ),
                           _ChartLegendItem(
                             dotColor: tokens.debitTone,
                             label: 'Banka Kartı',
                             amount: summary.debitCardTotal,
                             hideAmounts: hideAmounts,
+                            currencySymbol: currencySymbol,
                           ),
                           _ChartLegendItem(
                             dotColor: tokens.cashTone,
                             label: 'Nakit',
                             amount: summary.cashTotal,
                             hideAmounts: hideAmounts,
+                            currencySymbol: currencySymbol,
                           ),
                         ],
                       ),
@@ -433,6 +445,7 @@ class AnalyticsTab extends StatelessWidget {
                                       color: tokens.textPrimary,
                                       hideAmount: hideAmounts,
                                       showDecimals: false,
+                                      currencySymbol: currencySymbol,
                                     ),
                                   ],
                                 ),
@@ -448,6 +461,7 @@ class AnalyticsTab extends StatelessWidget {
                                       color: remaining > 0 ? tokens.cashTone : tokens.danger,
                                       hideAmount: hideAmounts,
                                       showDecimals: false,
+                                      currencySymbol: currencySymbol,
                                     ),
                                   ],
                                 ),
@@ -489,12 +503,14 @@ class _KpiCell extends StatelessWidget {
   final double amount;
   final Color? valueColor;
   final bool hideAmounts;
+  final String currencySymbol;
 
   const _KpiCell({
     required this.label,
     required this.amount,
     this.valueColor,
     required this.hideAmounts,
+    required this.currencySymbol,
   });
 
   @override
@@ -518,6 +534,7 @@ class _KpiCell extends StatelessWidget {
             color: valueColor ?? tokens.textPrimary,
             hideAmount: hideAmounts,
             animate: true,
+            currencySymbol: currencySymbol,
           ),
         ],
       ),
@@ -530,12 +547,14 @@ class _ChartLegendItem extends StatelessWidget {
   final String label;
   final double amount;
   final bool hideAmounts;
+  final String currencySymbol;
 
   const _ChartLegendItem({
     required this.dotColor,
     required this.label,
     required this.amount,
     required this.hideAmounts,
+    required this.currencySymbol,
   });
 
   @override
@@ -560,6 +579,7 @@ class _ChartLegendItem extends StatelessWidget {
           color: tokens.textPrimary,
           hideAmount: hideAmounts,
           showDecimals: false,
+          currencySymbol: currencySymbol,
         ),
       ],
     );
@@ -567,6 +587,7 @@ class _ChartLegendItem extends StatelessWidget {
 }
 
 class _AddCardDialog extends StatefulWidget {
+  final String currencySymbol;
   final void Function({
     required String cardName,
     required String bankName,
@@ -575,7 +596,10 @@ class _AddCardDialog extends StatefulWidget {
     required int paymentDueDay,
   }) onAdd;
 
-  const _AddCardDialog({required this.onAdd});
+  const _AddCardDialog({
+    this.currencySymbol = '₺',
+    required this.onAdd,
+  });
 
   @override
   State<_AddCardDialog> createState() => _AddCardDialogState();
@@ -628,7 +652,7 @@ class _AddCardDialogState extends State<_AddCardDialog> {
             TextField(
               controller: _limitCtrl,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Kart Limiti (₺)'),
+              decoration: InputDecoration(labelText: 'Kart Limiti (${widget.currencySymbol})'),
             ),
             const SizedBox(height: 10),
             Row(

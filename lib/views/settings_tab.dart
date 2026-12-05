@@ -98,9 +98,11 @@ class _SettingsTabState extends State<SettingsTab> {
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final settings = widget.controller.settings;
+    final currencySymbol = settings.currencySymbol;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return SingleChildScrollView(
+      key: const PageStorageKey<String>('settings_tab_scroll'),
       padding: EdgeInsets.fromLTRB(widget.horizontalGutter, 8, widget.horizontalGutter, 32),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -121,7 +123,7 @@ class _SettingsTabState extends State<SettingsTab> {
                   ),
                 ),
                 subtitle: Text(
-                  'Aktif limit: ₺${widget.controller.monthlyLimit.toStringAsFixed(0)}',
+                  'Aktif limit: $currencySymbol${widget.controller.monthlyLimit.toStringAsFixed(0)}',
                   style: TextStyle(fontSize: 12, color: tokens.textSecondary),
                 ),
                 trailing: SizedBox(
@@ -130,10 +132,10 @@ class _SettingsTabState extends State<SettingsTab> {
                     controller: _limitController,
                     keyboardType: TextInputType.number,
                     textAlign: TextAlign.end,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       isDense: true,
-                      contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      suffixText: ' ₺',
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      suffixText: ' $currencySymbol',
                     ),
                     onSubmitted: (val) {
                       final parsed = double.tryParse(val);
@@ -174,12 +176,51 @@ class _SettingsTabState extends State<SettingsTab> {
                       hintText: '1',
                     ),
                     onSubmitted: (val) {
-                      final day = int.tryParse(val) ?? 1;
+                      final day = (int.tryParse(val) ?? 1).clamp(1, 31);
                       widget.controller.updateSettings(
-                        settings.copyWith(cutOffDay: day.clamp(1, 31)),
+                        settings.copyWith(cutOffDay: day),
+                      );
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Hesap kesim günü $day olarak güncellendi.')),
                       );
                     },
                   ),
+                ),
+              ),
+              const Divider(height: 1, indent: 16, endIndent: 16),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                title: Text(
+                  'Para Birimi',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.textPrimary,
+                  ),
+                ),
+                subtitle: Text(
+                  'Tutar gösteriminde kullanılan sembol',
+                  style: TextStyle(fontSize: 12, color: tokens.textSecondary),
+                ),
+                trailing: SegmentedButton<String>(
+                  showSelectedIcon: false,
+                  style: ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  segments: const [
+                    ButtonSegment(value: '₺', label: Text('₺')),
+                    ButtonSegment(value: '\$', label: Text('\$')),
+                    ButtonSegment(value: '€', label: Text('€')),
+                  ],
+                  selected: {currencySymbol},
+                  onSelectionChanged: (selection) {
+                    if (selection.isEmpty) return;
+                    HapticFeedback.selectionClick();
+                    widget.controller.updateSettings(
+                      settings.copyWith(currencySymbol: selection.first),
+                    );
+                  },
                 ),
               ),
             ],
@@ -282,7 +323,7 @@ class _SettingsTabState extends State<SettingsTab> {
                   ),
                 ),
                 subtitle: Text(
-                  'Ekrandaki tüm tutarları gizle (₺ ••••)',
+                  'Ekrandaki tüm tutarları gizle ($currencySymbol ••••)',
                   style: TextStyle(fontSize: 12, color: tokens.textSecondary),
                 ),
                 value: settings.hideSensitiveAmounts,

@@ -13,6 +13,7 @@ class AmountText extends StatelessWidget {
   final bool showDecimals;
   final FontWeight integerWeight;
   final bool animate;
+  final String currencySymbol;
 
   const AmountText({
     super.key,
@@ -23,6 +24,7 @@ class AmountText extends StatelessWidget {
     this.showDecimals = true,
     this.integerWeight = FontWeight.w700,
     this.animate = false,
+    this.currencySymbol = '₺',
   });
 
   static final NumberFormat _formatter = NumberFormat.currency(
@@ -40,7 +42,7 @@ class AmountText extends StatelessWidget {
     final Widget content;
     if (hideAmount) {
       content = Text(
-        '₺ ••••',
+        '$currencySymbol ••••',
         key: const ValueKey<bool>(true),
         style: TextStyle(
           fontSize: fontSize,
@@ -103,7 +105,7 @@ class AmountText extends StatelessWidget {
               ),
             ),
           TextSpan(
-            text: '₺',
+            text: currencySymbol,
             style: TextStyle(
               fontSize: fontSize * 0.65,
               fontWeight: FontWeight.w500,

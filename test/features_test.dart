@@ -270,5 +270,59 @@ void main() {
       expect(controller.allTransactions.isEmpty, isTrue);
       expect(controller.creditCards.isEmpty, isTrue);
     });
+
+    test('Hesap kesim gunu (cutOffDay) ekstre donemine gore harcamalari filtreler', () async {
+      final controller = TransactionController();
+      await controller.initialize();
+
+      await controller.updateSettings(
+        controller.settings.copyWith(cutOffDay: 15, currencySymbol: '\$'),
+      );
+      expect(controller.settings.currencySymbol, '\$');
+
+      controller.setSelectedMonth(DateTime(2026, 1, 1));
+
+      // 14 Ocak -> bir onceki ekstre donemine ait
+      await controller.addTransaction(
+        title: 'Onceki Donem',
+        amount: 200.0,
+        paymentType: PaymentType.creditCard,
+        category: ExpenseCategory.market,
+        date: DateTime(2026, 1, 14, 23, 0),
+      );
+      // 15 Ocak -> Ocak doneminin ilk gunu
+      await controller.addTransaction(
+        title: 'Ocak Donem Basi',
+        amount: 300.0,
+        paymentType: PaymentType.creditCard,
+        category: ExpenseCategory.market,
+        date: DateTime(2026, 1, 15, 10, 0),
+      );
+      // 14 Subat -> Ocak ekstre doneminin son gunu (15 Oca - 14 Sub)
+      await controller.addTransaction(
+        title: 'Ocak Donem Sonu',
+        amount: 400.0,
+        paymentType: PaymentType.cash,
+        category: ExpenseCategory.restoran,
+        date: DateTime(2026, 2, 14, 18, 0),
+      );
+      // 15 Subat -> Subat ekstre doneminin ilk gunu
+      await controller.addTransaction(
+        title: 'Subat Donem Basi',
+        amount: 500.0,
+        paymentType: PaymentType.debitCard,
+        category: ExpenseCategory.fatura,
+        date: DateTime(2026, 2, 15, 9, 0),
+      );
+
+      final janTitles = controller.currentMonthTransactions.map((e) => e.title).toSet();
+      expect(janTitles, equals({'Ocak Donem Basi', 'Ocak Donem Sonu'}));
+
+      // Kategori filtresi
+      controller.setCategoryFilter(ExpenseCategory.restoran);
+      expect(controller.filteredTransactions.length, 1);
+      expect(controller.filteredTransactions.first.title, 'Ocak Donem Sonu');
+      controller.setCategoryFilter(null);
+    });
   });
 }
