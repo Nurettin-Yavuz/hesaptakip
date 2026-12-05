@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/app_icon_service.dart';
 
 class ThemeController extends ChangeNotifier {
   static const String _themeKey = 'app_theme_mode';
@@ -19,6 +20,9 @@ class ThemeController extends ChangeNotifier {
       _themeMode = ThemeMode.system;
     }
     notifyListeners();
+    if (_themeMode != ThemeMode.system) {
+      await AppIconService.syncThemeIcon(_themeMode == ThemeMode.dark);
+    }
   }
 
   Future<void> toggleTheme() async {
@@ -30,6 +34,7 @@ class ThemeController extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_themeKey, _themeMode == ThemeMode.dark ? 'dark' : 'light');
+    await AppIconService.syncThemeIcon(_themeMode == ThemeMode.dark);
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {
@@ -37,5 +42,8 @@ class ThemeController extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_themeKey, mode.name);
+    if (mode != ThemeMode.system) {
+      await AppIconService.syncThemeIcon(mode == ThemeMode.dark);
+    }
   }
 }

@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../core/error/failures.dart';
 import '../models/transaction_item.dart';
 import '../repositories/transaction_repository.dart';
+import '../services/notification_service.dart';
 import '../services/storage_service.dart';
 
 enum FilterPaymentType { all, income, creditCard, debitCard, cash }
@@ -11,6 +12,7 @@ enum SortOrder { dateDesc, dateAsc, amountDesc, amountAsc, titleAsc }
 
 class TransactionController extends ChangeNotifier {
   final ITransactionRepository _repository;
+  final INotificationService _notificationService;
   final Uuid _uuid = const Uuid();
 
   List<TransactionItem> _transactions = [];
@@ -33,8 +35,10 @@ class TransactionController extends ChangeNotifier {
   TransactionController({
     StorageService? storageService,
     ITransactionRepository? repository,
-  }) : _repository = repository ??
-            TransactionRepository(storageService: storageService ?? StorageService());
+    INotificationService? notificationService,
+  })  : _repository = repository ??
+            TransactionRepository(storageService: storageService ?? StorageService()),
+        _notificationService = notificationService ?? NotificationService.instance;
 
   ITransactionRepository get repository => _repository;
 
@@ -393,7 +397,24 @@ class TransactionController extends ChangeNotifier {
 
     _isLoading = false;
     notifyListeners();
+    await _syncNotifications();
   }
+
+  Future<void> _syncNotifications() async {
+    await _notificationService.syncScheduledNotifications(
+      settings: _settings,
+      transactions: _transactions,
+      creditCards: _creditCards,
+      summary: summary,
+    );
+  }
+
+  Future<bool> requestNotificationPermission() =>
+      _notificationService.requestPermission();
+
+  Future<void> sendTestNotification() => _notificationService.showTestNotification(
+        currencySymbol: _settings.currencySymbol,
+      );
 
   /// Ay taşmalarını önleyerek (ör. 31 Ocak + 1 ay -> 28 Şubat) güvenli ay ekler.
   static DateTime addMonthsClamped(DateTime date, int monthsToAdd) {
@@ -630,6 +651,13 @@ class TransactionController extends ChangeNotifier {
     _transactions.sort((a, b) => b.date.compareTo(a.date));
     notifyListeners();
     _recordIfFailure(await _repository.saveTransactions(_transactions));
+    await _syncNotifications();
+    if (type == TransactionType.expense) {
+      await _notificationService.checkAndNotifyBudgetAlert(
+        settings: _settings,
+        summary: summary,
+      );
+    }
   }
 
   Future<void> updateTransaction(TransactionItem updatedItem) async {
@@ -643,6 +671,7 @@ class TransactionController extends ChangeNotifier {
       _transactions.sort((a, b) => b.date.compareTo(a.date));
       notifyListeners();
       _recordIfFailure(await _repository.saveTransactions(_transactions));
+      await _syncNotifications();
     }
   }
 
@@ -716,12 +745,14 @@ class TransactionController extends ChangeNotifier {
     _creditCards.add(card);
     notifyListeners();
     _recordIfFailure(await _repository.saveCreditCards(_creditCards));
+    await _syncNotifications();
   }
 
   Future<void> deleteCreditCard(String cardId) async {
     _creditCards.removeWhere((c) => c.id == cardId);
     notifyListeners();
     _recordIfFailure(await _repository.saveCreditCards(_creditCards));
+    await _syncNotifications();
   }
 
   Future<void> clearAllTransactions() async {
@@ -737,18 +768,21 @@ class TransactionController extends ChangeNotifier {
     }
     notifyListeners();
     _recordIfFailure(await _repository.clearAllData());
+    await _notificationService.cancelAll();
   }
 
   Future<void> updateMonthlyLimit(double newLimit) async {
     _monthlyLimit = newLimit;
     notifyListeners();
     _recordIfFailure(await _repository.saveMonthlyLimit(newLimit));
+    await _syncNotifications();
   }
 
   Future<void> updateSettings(AppSettings newSettings) async {
     _settings = newSettings;
     notifyListeners();
     _recordIfFailure(await _repository.saveSettings(newSettings));
+    await _syncNotifications();
   }
 
   static String _escapeCsv(String value) {

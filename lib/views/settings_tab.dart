@@ -312,13 +312,41 @@ class _SettingsTabState extends State<SettingsTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Tema Modu',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: tokens.textPrimary,
-                      ),
+                    Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.asset(
+                            isDark
+                                ? 'assets/icon/app_icon.png'
+                                : 'assets/icon/app_icon_light.png',
+                            width: 36,
+                            height: 36,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Tema Modu',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: tokens.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Uygulama logosu seçili temaya göre değişir',
+                                style: TextStyle(fontSize: 11.5, color: tokens.textSecondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 10),
                     Container(
@@ -411,7 +439,143 @@ class _SettingsTabState extends State<SettingsTab> {
 
           const SizedBox(height: AppSpacing.xl),
 
-          // 3. Veri Aktarımı
+          // 3. Bildirimler
+          Text('BİLDİRİMLER', style: eyebrowStyle(tokens)),
+          const SizedBox(height: AppSpacing.sm),
+          _SettingsGroup(
+            children: [
+              SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                title: Text(
+                  'Bildirimleri Etkinleştir',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.textPrimary,
+                  ),
+                ),
+                subtitle: Text(
+                  'Ödeme, taksit ve bütçe uyarılarını telefonda al',
+                  style: TextStyle(fontSize: 12, color: tokens.textSecondary),
+                ),
+                value: settings.notificationsEnabled,
+                onChanged: (val) async {
+                  HapticFeedback.selectionClick();
+                  if (val) {
+                    await widget.controller.requestNotificationPermission();
+                  }
+                  await widget.controller.updateSettings(
+                    settings.copyWith(notificationsEnabled: val),
+                  );
+                },
+              ),
+              if (settings.notificationsEnabled) ...[
+                const Divider(height: 1, indent: 16, endIndent: 16),
+                SwitchListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  title: Text(
+                    'Ekstre ve Son Ödeme',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: tokens.textPrimary,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Kesim günü ve son ödemeye 3 gün kala hatırlat',
+                    style: TextStyle(fontSize: 12, color: tokens.textSecondary),
+                  ),
+                  value: settings.notifyPaymentDue,
+                  onChanged: (val) {
+                    HapticFeedback.selectionClick();
+                    widget.controller.updateSettings(
+                      settings.copyWith(notifyPaymentDue: val),
+                    );
+                  },
+                ),
+                const Divider(height: 1, indent: 16, endIndent: 16),
+                SwitchListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  title: Text(
+                    'Taksit ve Sabit Ödemeler',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: tokens.textPrimary,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Yaklaşan taksit ve düzenli gider gününde hatırlat',
+                    style: TextStyle(fontSize: 12, color: tokens.textSecondary),
+                  ),
+                  value: settings.notifyInstallmentsAndRecurring,
+                  onChanged: (val) {
+                    HapticFeedback.selectionClick();
+                    widget.controller.updateSettings(
+                      settings.copyWith(notifyInstallmentsAndRecurring: val),
+                    );
+                  },
+                ),
+                const Divider(height: 1, indent: 16, endIndent: 16),
+                SwitchListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  title: Text(
+                    'Bütçe ve Fiyat Uyarıları',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: tokens.textPrimary,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Bütçe %80 dolduğunda veya aşıldığında uyar',
+                    style: TextStyle(fontSize: 12, color: tokens.textSecondary),
+                  ),
+                  value: settings.notifyBudgetAlerts,
+                  onChanged: (val) {
+                    HapticFeedback.selectionClick();
+                    widget.controller.updateSettings(
+                      settings.copyWith(notifyBudgetAlerts: val),
+                    );
+                  },
+                ),
+                const Divider(height: 1, indent: 16, endIndent: 16),
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  title: Text(
+                    'Test Bildirimi Gönder',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: tokens.accent,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Bildirimlerin çalıştığını anında doğrula',
+                    style: TextStyle(fontSize: 12, color: tokens.textSecondary),
+                  ),
+                  trailing: Icon(
+                    Icons.notifications_active_outlined,
+                    size: 19,
+                    color: tokens.accent,
+                  ),
+                  onTap: () async {
+                    HapticFeedback.lightImpact();
+                    await widget.controller.requestNotificationPermission();
+                    await widget.controller.sendTestNotification();
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Test bildirimi gönderildi.')),
+                    );
+                  },
+                ),
+              ],
+            ],
+          ),
+
+          const SizedBox(height: AppSpacing.xl),
+
+          // 4. Veri Aktarımı
           Text('VERİ AKTARIMI', style: eyebrowStyle(tokens)),
           const SizedBox(height: AppSpacing.sm),
           _SettingsGroup(

@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'controllers/theme_controller.dart';
+import 'services/notification_service.dart';
 import 'theme/app_theme.dart';
 import 'views/app_shell.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('tr_TR', null);
+  await NotificationService.instance.initialize();
   final themeController = ThemeController();
   await themeController.initialize();
   runApp(KrediKartiHesapTakipApp(themeController: themeController));

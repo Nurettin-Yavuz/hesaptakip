@@ -218,6 +218,10 @@ class AppSettings {
   final double defaultMonthlyLimit;
   final bool useFixedBudget;
   final bool hideSensitiveAmounts;
+  final bool notificationsEnabled;
+  final bool notifyPaymentDue;
+  final bool notifyInstallmentsAndRecurring;
+  final bool notifyBudgetAlerts;
   final List<String> skippedRecurringKeys;
 
   const AppSettings({
@@ -227,6 +231,10 @@ class AppSettings {
     this.defaultMonthlyLimit = 30000.0,
     this.useFixedBudget = true,
     this.hideSensitiveAmounts = false,
+    this.notificationsEnabled = true,
+    this.notifyPaymentDue = true,
+    this.notifyInstallmentsAndRecurring = true,
+    this.notifyBudgetAlerts = true,
     this.skippedRecurringKeys = const [],
   });
 
@@ -237,6 +245,10 @@ class AppSettings {
         'defaultMonthlyLimit': defaultMonthlyLimit,
         'useFixedBudget': useFixedBudget,
         'hideSensitiveAmounts': hideSensitiveAmounts,
+        'notificationsEnabled': notificationsEnabled,
+        'notifyPaymentDue': notifyPaymentDue,
+        'notifyInstallmentsAndRecurring': notifyInstallmentsAndRecurring,
+        'notifyBudgetAlerts': notifyBudgetAlerts,
         'skippedRecurringKeys': skippedRecurringKeys,
       };
 
@@ -247,6 +259,11 @@ class AppSettings {
         defaultMonthlyLimit: (map['defaultMonthlyLimit'] as num?)?.toDouble() ?? 30000.0,
         useFixedBudget: map['useFixedBudget'] as bool? ?? true,
         hideSensitiveAmounts: map['hideSensitiveAmounts'] as bool? ?? false,
+        notificationsEnabled: map['notificationsEnabled'] as bool? ?? true,
+        notifyPaymentDue: map['notifyPaymentDue'] as bool? ?? true,
+        notifyInstallmentsAndRecurring:
+            map['notifyInstallmentsAndRecurring'] as bool? ?? true,
+        notifyBudgetAlerts: map['notifyBudgetAlerts'] as bool? ?? true,
         skippedRecurringKeys: (map['skippedRecurringKeys'] as List<dynamic>?)
                 ?.map((e) => e.toString())
                 .toList() ??
@@ -265,6 +282,10 @@ class AppSettings {
     double? defaultMonthlyLimit,
     bool? useFixedBudget,
     bool? hideSensitiveAmounts,
+    bool? notificationsEnabled,
+    bool? notifyPaymentDue,
+    bool? notifyInstallmentsAndRecurring,
+    bool? notifyBudgetAlerts,
     List<String>? skippedRecurringKeys,
   }) {
     return AppSettings(
@@ -274,6 +295,11 @@ class AppSettings {
       defaultMonthlyLimit: defaultMonthlyLimit ?? this.defaultMonthlyLimit,
       useFixedBudget: useFixedBudget ?? this.useFixedBudget,
       hideSensitiveAmounts: hideSensitiveAmounts ?? this.hideSensitiveAmounts,
+      notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+      notifyPaymentDue: notifyPaymentDue ?? this.notifyPaymentDue,
+      notifyInstallmentsAndRecurring:
+          notifyInstallmentsAndRecurring ?? this.notifyInstallmentsAndRecurring,
+      notifyBudgetAlerts: notifyBudgetAlerts ?? this.notifyBudgetAlerts,
       skippedRecurringKeys: skippedRecurringKeys ?? this.skippedRecurringKeys,
     );
   }

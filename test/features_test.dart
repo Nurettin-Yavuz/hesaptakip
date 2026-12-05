@@ -1,8 +1,50 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hesaptakip/controllers/transaction_controller.dart';
 import 'package:hesaptakip/models/transaction_item.dart';
+import 'package:hesaptakip/services/notification_service.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _SpyNotificationService implements INotificationService {
+  int syncCalls = 0;
+  int budgetAlertCalls = 0;
+  int cancelCalls = 0;
+  int testCalls = 0;
+
+  @override
+  Future<void> initialize() async {}
+
+  @override
+  Future<bool> requestPermission() async => true;
+
+  @override
+  Future<void> syncScheduledNotifications({
+    required AppSettings settings,
+    required List<TransactionItem> transactions,
+    required List<CreditCardInfo> creditCards,
+    required BudgetSummary summary,
+  }) async {
+    syncCalls++;
+  }
+
+  @override
+  Future<void> checkAndNotifyBudgetAlert({
+    required AppSettings settings,
+    required BudgetSummary summary,
+  }) async {
+    budgetAlertCalls++;
+  }
+
+  @override
+  Future<void> showTestNotification({required String currencySymbol}) async {
+    testCalls++;
+  }
+
+  @override
+  Future<void> cancelAll() async {
+    cancelCalls++;
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -420,6 +462,42 @@ void main() {
       );
       expect(controller.summary.effectiveBudget, 35500.0);
       expect(controller.summary.remainingBudget, 34300.0);
+    });
+
+    test('Bildirim servisi harcama, ayar degisimi ve sifirlama akislarinda dogru tetiklenir', () async {
+      final spy = _SpyNotificationService();
+      final controller = TransactionController(notificationService: spy);
+      await controller.initialize();
+      expect(spy.syncCalls, 1);
+
+      // Harcama eklendiginde hem zamanlama hem butce uyarisi tetiklenir
+      await controller.addTransaction(
+        title: 'Yuksek Harcama',
+        amount: 26000.0,
+        paymentType: PaymentType.creditCard,
+        category: ExpenseCategory.giyim,
+        date: DateTime.now(),
+      );
+      expect(spy.syncCalls, 2);
+      expect(spy.budgetAlertCalls, 1);
+
+      // Test bildirimi
+      await controller.sendTestNotification();
+      expect(spy.testCalls, 1);
+
+      // Bildirim ayarlari kaliciligi
+      await controller.updateSettings(
+        controller.settings.copyWith(
+          notificationsEnabled: false,
+          notifyBudgetAlerts: false,
+        ),
+      );
+      expect(controller.settings.notificationsEnabled, isFalse);
+      expect(controller.settings.notifyBudgetAlerts, isFalse);
+
+      // Tum veriler sifirlandiginda bildirimler iptal edilir
+      await controller.clearAllTransactions();
+      expect(spy.cancelCalls, 1);
     });
   });
 }
