@@ -6,7 +6,7 @@ import '../models/transaction_item.dart';
 import '../repositories/transaction_repository.dart';
 import '../services/storage_service.dart';
 
-enum FilterPaymentType { all, creditCard, debitCard, cash }
+enum FilterPaymentType { all, income, creditCard, debitCard, cash }
 enum SortOrder { dateDesc, dateAsc, amountDesc, amountAsc, titleAsc }
 
 class TransactionController extends ChangeNotifier {
@@ -54,8 +54,16 @@ class TransactionController extends ChangeNotifier {
   List<TransactionItem> get allTransactions => List.unmodifiable(_transactions);
   List<CreditCardInfo> get creditCards => List.unmodifiable(_creditCards);
 
+  List<TransactionItem> get currentMonthExpenses {
+    return currentMonthTransactions.where((t) => !t.isIncome).toList();
+  }
+
+  List<TransactionItem> get currentMonthIncomes {
+    return currentMonthTransactions.where((t) => t.isIncome).toList();
+  }
+
   List<TransactionItem> get installmentTransactions {
-    return currentMonthTransactions.where((t) => t.installmentCount > 1).toList();
+    return currentMonthExpenses.where((t) => t.installmentCount > 1).toList();
   }
 
   double get installmentMonthlyTotal {
@@ -63,7 +71,7 @@ class TransactionController extends ChangeNotifier {
   }
 
   List<TransactionItem> get recurringTransactions {
-    return currentMonthTransactions.where((t) => t.isRecurring).toList();
+    return currentMonthExpenses.where((t) => t.isRecurring).toList();
   }
 
   double get recurringMonthlyTotal {
@@ -165,20 +173,24 @@ class TransactionController extends ChangeNotifier {
   }
 
   double get previousMonthTotal {
-    return previousMonthTransactions.fold(0.0, (sum, item) => sum + item.amount);
+    return previousMonthTransactions
+        .where((item) => !item.isIncome)
+        .fold(0.0, (sum, item) => sum + item.amount);
   }
 
   List<TransactionItem> get filteredTransactions {
     var list = currentMonthTransactions.where((item) {
       final matchesFilter = switch (_selectedFilter) {
         FilterPaymentType.all => true,
-        FilterPaymentType.creditCard => item.paymentType == PaymentType.creditCard,
-        FilterPaymentType.debitCard => item.paymentType == PaymentType.debitCard,
-        FilterPaymentType.cash => item.paymentType == PaymentType.cash,
+        FilterPaymentType.income => item.isIncome,
+        FilterPaymentType.creditCard => !item.isIncome && item.paymentType == PaymentType.creditCard,
+        FilterPaymentType.debitCard => !item.isIncome && item.paymentType == PaymentType.debitCard,
+        FilterPaymentType.cash => !item.isIncome && item.paymentType == PaymentType.cash,
       };
       if (!matchesFilter) return false;
 
-      if (_selectedCategoryFilter != null && item.category != _selectedCategoryFilter) {
+      if (_selectedCategoryFilter != null &&
+          (item.isIncome || item.category != _selectedCategoryFilter)) {
         return false;
       }
 
@@ -224,8 +236,13 @@ class TransactionController extends ChangeNotifier {
     double ccTotal = 0;
     double debitTotal = 0;
     double cashTotal = 0;
+    double incomeTotal = 0;
 
     for (final item in currentMonthTransactions) {
+      if (item.isIncome) {
+        incomeTotal += item.amount;
+        continue;
+      }
       switch (item.paymentType) {
         case PaymentType.creditCard:
           ccTotal += item.amount;
@@ -260,7 +277,9 @@ class TransactionController extends ChangeNotifier {
       creditCardTotal: ccTotal,
       debitCardTotal: debitTotal,
       cashTotal: cashTotal,
+      incomeTotal: incomeTotal,
       monthlyLimit: _monthlyLimit,
+      useFixedBudget: _settings.useFixedBudget,
       daysInMonth: daysInPeriod,
       currentDay: currentDay,
       previousMonthTotal: previousMonthTotal,
@@ -269,7 +288,7 @@ class TransactionController extends ChangeNotifier {
 
   Map<ExpenseCategory, double> get categoryDistribution {
     final map = <ExpenseCategory, double>{};
-    for (final item in currentMonthTransactions) {
+    for (final item in currentMonthExpenses) {
       map[item.category] = (map[item.category] ?? 0.0) + item.amount;
     }
     return map;
@@ -283,8 +302,8 @@ class TransactionController extends ChangeNotifier {
   }
 
   TransactionItem? get peakExpense {
-    if (currentMonthTransactions.isEmpty) return null;
-    final sorted = List<TransactionItem>.from(currentMonthTransactions)
+    if (currentMonthExpenses.isEmpty) return null;
+    final sorted = List<TransactionItem>.from(currentMonthExpenses)
       ..sort((a, b) => b.amount.compareTo(a.amount));
     return sorted.first;
   }
@@ -293,13 +312,13 @@ class TransactionController extends ChangeNotifier {
     final now = DateTime.now();
     final startOfWeek = now.subtract(Duration(days: now.weekday - 1));
     final start = DateTime(startOfWeek.year, startOfWeek.month, startOfWeek.day);
-    return currentMonthTransactions
+    return currentMonthExpenses
         .where((t) => t.date.isAfter(start.subtract(const Duration(seconds: 1))))
         .fold(0.0, (sum, item) => sum + item.amount);
   }
 
   double getSpentAmountForCard(String cardName) {
-    return currentMonthTransactions
+    return currentMonthExpenses
         .where((t) => t.paymentType == PaymentType.creditCard && t.cardName == cardName)
         .fold(0.0, (sum, item) => sum + item.amount);
   }
@@ -310,7 +329,7 @@ class TransactionController extends ChangeNotifier {
     for (int i = 1; i <= daysInMonth; i++) {
       map[i] = 0.0;
     }
-    for (final item in currentMonthTransactions) {
+    for (final item in currentMonthExpenses) {
       final day = item.date.day;
       map[day] = (map[day] ?? 0.0) + item.amount;
     }
@@ -444,6 +463,7 @@ class TransactionController extends ChangeNotifier {
           id: _uuid.v4(),
           title: template.title,
           amount: template.amount,
+          type: template.type,
           paymentType: template.paymentType,
           category: template.category,
           date: targetDate,
@@ -533,6 +553,7 @@ class TransactionController extends ChangeNotifier {
   Future<void> addTransaction({
     required String title,
     required double amount,
+    TransactionType type = TransactionType.expense,
     required PaymentType paymentType,
     required ExpenseCategory category,
     required DateTime date,
@@ -545,10 +566,11 @@ class TransactionController extends ChangeNotifier {
     final cleanTitle = title.trim();
     final cleanNote = note?.trim().isEmpty == true ? null : note?.trim();
     final cleanCard = cardName?.trim().isEmpty == true ? null : cardName?.trim();
-    final effectiveInstallments =
-        paymentType == PaymentType.creditCard && installmentCount > 1
-            ? installmentCount
-            : 1;
+    final effectiveInstallments = type == TransactionType.expense &&
+            paymentType == PaymentType.creditCard &&
+            installmentCount > 1
+        ? installmentCount
+        : 1;
 
     if (effectiveInstallments > 1) {
       final groupId = _uuid.v4();
@@ -567,6 +589,7 @@ class TransactionController extends ChangeNotifier {
             id: _uuid.v4(),
             title: cleanTitle,
             amount: installmentCents / 100.0,
+            type: TransactionType.expense,
             paymentType: paymentType,
             category: category,
             date: installmentDate,
@@ -585,6 +608,7 @@ class TransactionController extends ChangeNotifier {
         id: _uuid.v4(),
         title: cleanTitle,
         amount: amount,
+        type: type,
         paymentType: paymentType,
         category: category,
         date: date,
@@ -597,7 +621,7 @@ class TransactionController extends ChangeNotifier {
       );
       _transactions.insert(0, newItem);
 
-      // Eğer geçmiş bir aya sabit ödeme eklendiyse seçili aya da otomatik yansıt
+      // Eğer geçmiş bir aya sabit işlem eklendiyse seçili aya da otomatik yansıt
       if (isRecurring && _monthSerial(date) < _monthSerial(_selectedMonth)) {
         await _ensureRecurringForMonth(_selectedMonth, persist: false);
       }
@@ -737,14 +761,14 @@ class TransactionController extends ChangeNotifier {
 
   String exportDataAsCsv() {
     final buffer = StringBuffer();
-    buffer.writeln('Tarih,Baslik,Tutar,OdemeTuru,Kategori,Taksit,Kart,Sabit,Not');
+    buffer.writeln('Tarih,IslemTuru,Baslik,Tutar,OdemeTuru,Kategori,Taksit,Kart,Sabit,Not');
     for (final item in _transactions) {
       final dateStr = DateFormat('yyyy-MM-dd HH:mm').format(item.date);
       final installmentLabel = item.installmentCount > 1
           ? '${item.installmentIndex}/${item.installmentCount}'
           : '1';
       buffer.writeln(
-        '"$dateStr","${_escapeCsv(item.title)}",${item.amount},"${_escapeCsv(item.paymentType.displayName)}","${_escapeCsv(item.category.title)}","$installmentLabel","${_escapeCsv(item.cardName ?? '')}","${item.isRecurring ? 'Evet' : 'Hayir'}","${_escapeCsv(item.note ?? '')}"',
+        '"$dateStr","${item.type.displayName}","${_escapeCsv(item.title)}",${item.amount},"${_escapeCsv(item.paymentType.displayName)}","${_escapeCsv(item.category.title)}","$installmentLabel","${_escapeCsv(item.cardName ?? '')}","${item.isRecurring ? 'Evet' : 'Hayir'}","${_escapeCsv(item.note ?? '')}"',
       );
     }
     return buffer.toString();

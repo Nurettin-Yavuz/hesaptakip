@@ -8,11 +8,13 @@ import '../theme/app_theme.dart';
 /// Apple tarzı gömülü segment seçici, güvenli klavye alanı ve satır içi doğrulama içerir.
 class ExpenseEditorSheet extends StatefulWidget {
   final TransactionItem? existingItem;
+  final TransactionType initialType;
   final List<CreditCardInfo> registeredCards;
   final String currencySymbol;
   final void Function({
     required String title,
     required double amount,
+    required TransactionType type,
     required PaymentType paymentType,
     required ExpenseCategory category,
     required DateTime date,
@@ -25,6 +27,7 @@ class ExpenseEditorSheet extends StatefulWidget {
   const ExpenseEditorSheet({
     super.key,
     this.existingItem,
+    this.initialType = TransactionType.expense,
     this.registeredCards = const [],
     this.currencySymbol = '₺',
     required this.onSave,
@@ -41,6 +44,7 @@ class _ExpenseEditorSheetState extends State<ExpenseEditorSheet> {
   late final TextEditingController _noteController;
   late final TextEditingController _cardNameController;
 
+  late TransactionType _transactionType;
   late PaymentType _paymentType;
   late ExpenseCategory _category;
   late DateTime _selectedDate;
@@ -59,7 +63,11 @@ class _ExpenseEditorSheetState extends State<ExpenseEditorSheet> {
     );
     _noteController = TextEditingController(text: item?.note ?? '');
     _cardNameController = TextEditingController(text: item?.cardName ?? '');
-    _paymentType = item?.paymentType ?? PaymentType.creditCard;
+    _transactionType = item?.type ?? widget.initialType;
+    _paymentType = item?.paymentType ??
+        (_transactionType == TransactionType.income
+            ? PaymentType.debitCard
+            : PaymentType.creditCard);
     _category = item?.category ?? ExpenseCategory.market;
     _selectedDate = item?.date ?? DateTime.now();
     _installmentCount = item?.installmentCount ?? 1;
@@ -103,18 +111,22 @@ class _ExpenseEditorSheetState extends State<ExpenseEditorSheet> {
     final amount = double.tryParse(_amountController.text.replaceAll(',', '.').trim()) ?? 0.0;
 
     HapticFeedback.mediumImpact();
+    final isIncome = _transactionType == TransactionType.income;
     final effectiveInstallment =
-        _paymentType == PaymentType.creditCard ? _installmentCount : 1;
+        !isIncome && _paymentType == PaymentType.creditCard ? _installmentCount : 1;
     widget.onSave(
       title: _titleController.text.trim(),
       amount: amount,
+      type: _transactionType,
       paymentType: _paymentType,
       category: _category,
       date: _selectedDate,
       note: _noteController.text.trim(),
       installmentCount: effectiveInstallment,
       isRecurring: effectiveInstallment > 1 ? false : _isRecurring,
-      cardName: _paymentType == PaymentType.creditCard ? _cardNameController.text.trim() : null,
+      cardName: !isIncome && _paymentType == PaymentType.creditCard
+          ? _cardNameController.text.trim()
+          : null,
     );
     Navigator.pop(context);
   }
@@ -123,6 +135,7 @@ class _ExpenseEditorSheetState extends State<ExpenseEditorSheet> {
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final isEditing = widget.existingItem != null;
+    final isIncome = _transactionType == TransactionType.income;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return SafeArea(
@@ -155,7 +168,9 @@ class _ExpenseEditorSheetState extends State<ExpenseEditorSheet> {
                   children: [
                     Expanded(
                       child: Text(
-                        isEditing ? 'Harcamayı Düzenle' : 'Yeni Harcama',
+                        isEditing
+                            ? (isIncome ? 'Geliri Düzenle' : 'Harcamayı Düzenle')
+                            : (isIncome ? 'Gelir Ekle' : 'Yeni Harcama'),
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
@@ -171,7 +186,22 @@ class _ExpenseEditorSheetState extends State<ExpenseEditorSheet> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
+
+                // Gider (-) / Gelir (+) seçici
+                _TransactionTypeToggle(
+                  selected: _transactionType,
+                  onChanged: (val) {
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      _transactionType = val;
+                      if (val == TransactionType.income) {
+                        _installmentCount = 1;
+                      }
+                    });
+                  },
+                ),
+                const SizedBox(height: 12),
 
                 // Apple tarzı gömülü ödeme türü seçici
                 _PaymentSegmentControl(
@@ -187,9 +217,11 @@ class _ExpenseEditorSheetState extends State<ExpenseEditorSheet> {
                 TextFormField(
                   controller: _titleController,
                   textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
-                    labelText: 'Harcama Başlığı',
-                    hintText: 'Örn: Migros Market, Akaryakıt',
+                  decoration: InputDecoration(
+                    labelText: isIncome ? 'Gelir Kaynağı' : 'Harcama Başlığı',
+                    hintText: isIncome
+                        ? 'Örn: Harçlık, Burs, Maaş, Freelance'
+                        : 'Örn: Migros Market, Akaryakıt',
                   ),
                   validator: (val) =>
                       (val == null || val.trim().isEmpty) ? 'Lütfen bir başlık giriniz' : null,
@@ -202,9 +234,13 @@ class _ExpenseEditorSheetState extends State<ExpenseEditorSheet> {
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   textInputAction: TextInputAction.next,
                   decoration: InputDecoration(
-                    labelText: 'Tutar (${widget.currencySymbol})',
+                    labelText: isIncome
+                        ? 'Gelen Tutar (${widget.currencySymbol})'
+                        : 'Tutar (${widget.currencySymbol})',
                     hintText: '0,00',
-                    prefixText: '${widget.currencySymbol} ',
+                    prefixText: isIncome
+                        ? '+ ${widget.currencySymbol} '
+                        : '${widget.currencySymbol} ',
                   ),
                   validator: (val) {
                     if (val == null || val.trim().isEmpty) {
@@ -219,27 +255,29 @@ class _ExpenseEditorSheetState extends State<ExpenseEditorSheet> {
                 ),
                 const SizedBox(height: 12),
 
-                // Kategori
-                DropdownButtonFormField<ExpenseCategory>(
-                  initialValue: _category,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Kategori'),
-                  items: ExpenseCategory.values
-                      .map(
-                        (cat) => DropdownMenuItem(
-                          value: cat,
-                          child: Text(cat.title, overflow: TextOverflow.ellipsis),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (val) {
-                    if (val != null) setState(() => _category = val);
-                  },
-                ),
-                const SizedBox(height: 12),
+                // Kategori (yalnızca giderlerde)
+                if (!isIncome) ...[
+                  DropdownButtonFormField<ExpenseCategory>(
+                    initialValue: _category,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Kategori'),
+                    items: ExpenseCategory.values
+                        .map(
+                          (cat) => DropdownMenuItem(
+                            value: cat,
+                            child: Text(cat.title, overflow: TextOverflow.ellipsis),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) setState(() => _category = val);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                ],
 
-                // Kredi Kartı Detayları
-                if (_paymentType == PaymentType.creditCard) ...[
+                // Kredi Kartı Detayları (yalnızca giderlerde)
+                if (!isIncome && _paymentType == PaymentType.creditCard) ...[
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -371,12 +409,12 @@ class _ExpenseEditorSheetState extends State<ExpenseEditorSheet> {
                 ),
                 const SizedBox(height: 8),
 
-                // Düzenli ödeme (taksitli harcamalarda kapalı)
-                if (!(_paymentType == PaymentType.creditCard && _installmentCount > 1))
+                // Düzenli işlem (taksitli harcamalarda kapalı)
+                if (!(!isIncome && _paymentType == PaymentType.creditCard && _installmentCount > 1))
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(
-                      'Düzenli / Sabit Ödeme',
+                      isIncome ? 'Düzenli / Sabit Gelir' : 'Düzenli / Sabit Ödeme',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -409,12 +447,90 @@ class _ExpenseEditorSheetState extends State<ExpenseEditorSheet> {
                 // Kaydet
                 ElevatedButton(
                   onPressed: _submit,
-                  child: Text(isEditing ? 'Değişiklikleri Kaydet' : 'Harcamayı Kaydet'),
+                  style: isIncome
+                      ? ElevatedButton.styleFrom(backgroundColor: tokens.cashTone)
+                      : null,
+                  child: Text(
+                    isEditing
+                        ? 'Değişiklikleri Kaydet'
+                        : (isIncome ? 'Geliri Bakiyeye Ekle' : 'Harcamayı Kaydet'),
+                  ),
                 ),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _TransactionTypeToggle extends StatelessWidget {
+  final TransactionType selected;
+  final ValueChanged<TransactionType> onChanged;
+
+  const _TransactionTypeToggle({
+    required this.selected,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    final isIncome = selected == TransactionType.income;
+
+    return Container(
+      height: 42,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: tokens.surfaceElevated,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: tokens.border, width: 0.7),
+      ),
+      child: Stack(
+        children: [
+          AnimatedAlign(
+            alignment: isIncome ? Alignment.centerRight : Alignment.centerLeft,
+            duration: context.reduceMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            child: FractionallySizedBox(
+              widthFactor: 0.5,
+              heightFactor: 1.0,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: tokens.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  border: Border.all(
+                    color: isIncome ? tokens.cashTone : tokens.border,
+                    width: 0.8,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: _SegmentItem(
+                  label: 'Gider (-)',
+                  dotColor: tokens.accent,
+                  isSelected: !isIncome,
+                  onTap: () => onChanged(TransactionType.expense),
+                ),
+              ),
+              Expanded(
+                child: _SegmentItem(
+                  label: 'Gelir (+)',
+                  dotColor: tokens.cashTone,
+                  isSelected: isIncome,
+                  onTap: () => onChanged(TransactionType.income),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

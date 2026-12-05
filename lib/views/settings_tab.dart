@@ -121,10 +121,10 @@ class _SettingsTabState extends State<SettingsTab> {
           const SizedBox(height: AppSpacing.sm),
           _SettingsGroup(
             children: [
-              ListTile(
+              SwitchListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 title: Text(
-                  'Varsayılan Aylık Bütçe',
+                  'Sabit Aylık Bütçe',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -132,32 +132,59 @@ class _SettingsTabState extends State<SettingsTab> {
                   ),
                 ),
                 subtitle: Text(
-                  'Aktif limit: $currencySymbol${widget.controller.monthlyLimit.toStringAsFixed(0)}',
+                  settings.useFixedBudget
+                      ? 'Her ay belirlediğiniz sabit limit baz alınır'
+                      : 'Kapalı: Bütçeniz yalnızca eklediğiniz gelirlerden (+$currencySymbol) oluşur',
                   style: TextStyle(fontSize: 12, color: tokens.textSecondary),
                 ),
-                trailing: SizedBox(
-                  width: 100,
-                  child: TextField(
-                    controller: _limitController,
-                    keyboardType: TextInputType.number,
-                    textAlign: TextAlign.end,
-                    decoration: InputDecoration(
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      suffixText: ' $currencySymbol',
+                value: settings.useFixedBudget,
+                onChanged: (val) {
+                  HapticFeedback.selectionClick();
+                  widget.controller.updateSettings(
+                    settings.copyWith(useFixedBudget: val),
+                  );
+                },
+              ),
+              if (settings.useFixedBudget) ...[
+                const Divider(height: 1, indent: 16, endIndent: 16),
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  title: Text(
+                    'Varsayılan Aylık Bütçe',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: tokens.textPrimary,
                     ),
-                    onSubmitted: (val) {
-                      final parsed = double.tryParse(val);
-                      if (parsed != null && parsed > 0) {
-                        widget.controller.updateMonthlyLimit(parsed);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Aylık bütçe limiti güncellendi.')),
-                        );
-                      }
-                    },
+                  ),
+                  subtitle: Text(
+                    'Aktif limit: $currencySymbol${widget.controller.monthlyLimit.toStringAsFixed(0)}',
+                    style: TextStyle(fontSize: 12, color: tokens.textSecondary),
+                  ),
+                  trailing: SizedBox(
+                    width: 100,
+                    child: TextField(
+                      controller: _limitController,
+                      keyboardType: TextInputType.number,
+                      textAlign: TextAlign.end,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        suffixText: ' $currencySymbol',
+                      ),
+                      onSubmitted: (val) {
+                        final parsed = double.tryParse(val);
+                        if (parsed != null && parsed > 0) {
+                          widget.controller.updateMonthlyLimit(parsed);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Aylık bütçe limiti güncellendi.')),
+                          );
+                        }
+                      },
+                    ),
                   ),
                 ),
-              ),
+              ],
               const Divider(height: 1, indent: 16, endIndent: 16),
               ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),

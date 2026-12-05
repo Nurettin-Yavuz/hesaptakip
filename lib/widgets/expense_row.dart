@@ -114,11 +114,13 @@ class _ExpenseRowState extends State<ExpenseRow> {
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final item = widget.item;
-    final dotColor = switch (item.paymentType) {
-      PaymentType.creditCard => tokens.cardTone,
-      PaymentType.debitCard => tokens.debitTone,
-      PaymentType.cash => tokens.cashTone,
-    };
+    final dotColor = item.isIncome
+        ? tokens.cashTone
+        : switch (item.paymentType) {
+            PaymentType.creditCard => tokens.cardTone,
+            PaymentType.debitCard => tokens.debitTone,
+            PaymentType.cash => tokens.cashTone,
+          };
     final sourceLabel =
         item.cardName?.isNotEmpty == true ? item.cardName! : item.paymentType.displayName;
 
@@ -224,9 +226,10 @@ class _ExpenseRowState extends State<ExpenseRow> {
                     AmountText(
                       amount: item.amount,
                       fontSize: 15,
-                      color: tokens.textPrimary,
+                      color: item.isIncome ? tokens.cashTone : tokens.textPrimary,
                       hideAmount: widget.hideAmounts,
                       currencySymbol: widget.currencySymbol,
+                      showPlusSign: item.isIncome,
                     ),
                   ],
                 ),
@@ -257,11 +260,11 @@ class _ExpenseRowState extends State<ExpenseRow> {
 
   String _buildMetaText(TransactionItem item, String sourceLabel) {
     final parts = <String>[
-      item.category.title,
+      item.isIncome ? 'Gelir' : item.category.title,
       sourceLabel,
       _dateFormat.format(item.date),
     ];
-    if (item.installmentCount > 1) {
+    if (!item.isIncome && item.installmentCount > 1) {
       parts.add('${item.installmentIndex}/${item.installmentCount} Taksit');
     }
     return parts.join(' • ');

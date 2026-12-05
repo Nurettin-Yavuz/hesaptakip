@@ -14,6 +14,7 @@ class AmountText extends StatelessWidget {
   final FontWeight integerWeight;
   final bool animate;
   final String currencySymbol;
+  final bool showPlusSign;
 
   const AmountText({
     super.key,
@@ -25,6 +26,7 @@ class AmountText extends StatelessWidget {
     this.integerWeight = FontWeight.w700,
     this.animate = false,
     this.currencySymbol = '₺',
+    this.showPlusSign = false,
   });
 
   static final NumberFormat _formatter = NumberFormat.currency(
@@ -98,6 +100,15 @@ class AmountText extends StatelessWidget {
           if (isNegative)
             TextSpan(
               text: '-',
+              style: TextStyle(
+                fontSize: fontSize * 0.85,
+                fontWeight: integerWeight,
+                color: primaryColor,
+              ),
+            )
+          else if (showPlusSign && value > 0)
+            TextSpan(
+              text: '+',
               style: TextStyle(
                 fontSize: fontSize * 0.85,
                 fontWeight: integerWeight,

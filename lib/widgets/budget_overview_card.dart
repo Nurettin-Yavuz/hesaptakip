@@ -9,6 +9,7 @@ import 'amount_text.dart';
 class BudgetOverviewCard extends StatelessWidget {
   final BudgetSummary summary;
   final VoidCallback onEditLimit;
+  final VoidCallback? onAddIncome;
   final bool hideAmounts;
   final String currencySymbol;
   final DateTime? cutOffDate;
@@ -21,6 +22,7 @@ class BudgetOverviewCard extends StatelessWidget {
     super.key,
     required this.summary,
     required this.onEditLimit,
+    this.onAddIncome,
     this.hideAmounts = false,
     this.currencySymbol = '₺',
     this.cutOffDate,
@@ -62,41 +64,72 @@ class BudgetOverviewCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              InkWell(
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  onEditLimit();
-                },
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Limit',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: tokens.textSecondary,
+              if (summary.useFixedBudget)
+                InkWell(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    onEditLimit();
+                  },
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Limit',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: tokens.textSecondary,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 4),
-                      AmountText(
-                        amount: summary.monthlyLimit,
-                        fontSize: 12,
-                        color: tokens.textPrimary,
-                        hideAmount: hideAmounts,
-                        showDecimals: false,
-                        integerWeight: FontWeight.w700,
-                        currencySymbol: currencySymbol,
-                      ),
-                      const SizedBox(width: 3),
-                      Icon(Icons.edit_outlined, size: 13, color: tokens.accent),
-                    ],
+                        const SizedBox(width: 4),
+                        AmountText(
+                          amount: summary.effectiveBudget,
+                          fontSize: 12,
+                          color: tokens.textPrimary,
+                          hideAmount: hideAmounts,
+                          showDecimals: false,
+                          integerWeight: FontWeight.w700,
+                          currencySymbol: currencySymbol,
+                        ),
+                        const SizedBox(width: 3),
+                        Icon(Icons.edit_outlined, size: 13, color: tokens.accent),
+                      ],
+                    ),
+                  ),
+                )
+              else if (onAddIncome != null)
+                InkWell(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    onAddIncome!();
+                  },
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: tokens.cashToneSubtle,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.add_rounded, size: 14, color: tokens.cashTone),
+                        const SizedBox(width: 3),
+                        Text(
+                          'Gelir Ekle',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: tokens.cashTone,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -137,25 +170,65 @@ class BudgetOverviewCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
 
-          // Kalan / Aşım özeti
-          Row(
+          // Kalan / Aşım özeti + eklenen gelir bilgisi
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
             children: [
-              Text(
-                isOverBudget ? 'Bütçe aşımı: ' : 'Kalan bütçe: ',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: isOverBudget ? tokens.danger : tokens.textSecondary,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    isOverBudget
+                        ? (summary.useFixedBudget ? 'Bütçe aşımı: ' : 'Bakiye açığı: ')
+                        : (summary.useFixedBudget ? 'Kalan bütçe: ' : 'Kalan bakiye: '),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: isOverBudget ? tokens.danger : tokens.textSecondary,
+                    ),
+                  ),
+                  AmountText(
+                    amount: summary.remainingBudget.abs(),
+                    fontSize: 12,
+                    color: isOverBudget ? tokens.danger : tokens.textPrimary,
+                    hideAmount: hideAmounts,
+                    showDecimals: false,
+                    currencySymbol: currencySymbol,
+                  ),
+                ],
+              ),
+              if (summary.incomeTotal > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: tokens.cashToneSubtle,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AmountText(
+                        amount: summary.incomeTotal,
+                        fontSize: 11,
+                        color: tokens.cashTone,
+                        hideAmount: hideAmounts,
+                        showDecimals: false,
+                        currencySymbol: currencySymbol,
+                        showPlusSign: true,
+                      ),
+                      Text(
+                        ' gelir',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: tokens.cashTone,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              AmountText(
-                amount: summary.remainingBudget.abs(),
-                fontSize: 12,
-                color: isOverBudget ? tokens.danger : tokens.textPrimary,
-                hideAmount: hideAmounts,
-                showDecimals: false,
-                currencySymbol: currencySymbol,
-              ),
             ],
           ),
           const SizedBox(height: 14),

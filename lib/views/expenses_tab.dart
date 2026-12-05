@@ -13,6 +13,7 @@ class ExpensesTab extends StatelessWidget {
   final TextEditingController searchController;
   final double horizontalGutter;
   final VoidCallback onEditLimit;
+  final VoidCallback? onAddIncome;
   final void Function([TransactionItem? item]) onOpenEditor;
 
   const ExpensesTab({
@@ -21,6 +22,7 @@ class ExpensesTab extends StatelessWidget {
     required this.searchController,
     required this.horizontalGutter,
     required this.onEditLimit,
+    this.onAddIncome,
     required this.onOpenEditor,
   });
 
@@ -139,6 +141,7 @@ class ExpensesTab extends StatelessWidget {
                 BudgetOverviewCard(
                   summary: summary,
                   onEditLimit: onEditLimit,
+                  onAddIncome: onAddIncome,
                   hideAmounts: hideAmounts,
                   currencySymbol: currencySymbol,
                   cutOffDate: controller.currentCutOffDate,
@@ -186,6 +189,13 @@ class ExpensesTab extends StatelessWidget {
                         label: 'Tümü (${controller.currentMonthTransactions.length})',
                         selected: controller.selectedFilter == FilterPaymentType.all,
                         onTap: () => controller.setFilter(FilterPaymentType.all),
+                      ),
+                      const SizedBox(width: 6),
+                      _FilterPill(
+                        label: 'Gelirler (${controller.currentMonthIncomes.length})',
+                        dotColor: tokens.cashTone,
+                        selected: controller.selectedFilter == FilterPaymentType.income,
+                        onTap: () => controller.setFilter(FilterPaymentType.income),
                       ),
                       const SizedBox(width: 6),
                       _FilterPill(

@@ -364,5 +364,62 @@ void main() {
       expect(controller.currentCutOffDate, DateTime(2026, 6, 12));
       expect(controller.currentPaymentDueDate, DateTime(2026, 6, 22));
     });
+
+    test('Sabit butce kapatildiginda esnek bakiye modu ve gelir ekleme/cikarma dogru calisir', () async {
+      final controller = TransactionController();
+      await controller.initialize();
+
+      // Sabit butceyi kapat (ogrenci / esnek gelir modu)
+      await controller.updateSettings(
+        controller.settings.copyWith(useFixedBudget: false),
+      );
+      expect(controller.summary.useFixedBudget, isFalse);
+      expect(controller.summary.effectiveBudget, 0.0);
+
+      // +4000 harclik/burs ve +1500 ek gelir ekle
+      await controller.addTransaction(
+        title: 'Burs',
+        amount: 4000.0,
+        type: TransactionType.income,
+        paymentType: PaymentType.debitCard,
+        category: ExpenseCategory.diger,
+        date: DateTime.now(),
+      );
+      await controller.addTransaction(
+        title: 'Harclik',
+        amount: 1500.0,
+        type: TransactionType.income,
+        paymentType: PaymentType.cash,
+        category: ExpenseCategory.diger,
+        date: DateTime.now(),
+      );
+
+      // -1200 harcama yap
+      await controller.addTransaction(
+        title: 'Market',
+        amount: 1200.0,
+        type: TransactionType.expense,
+        paymentType: PaymentType.debitCard,
+        category: ExpenseCategory.market,
+        date: DateTime.now(),
+      );
+
+      expect(controller.summary.incomeTotal, 5500.0);
+      expect(controller.summary.effectiveBudget, 5500.0);
+      expect(controller.summary.grandTotal, 1200.0);
+      expect(controller.summary.remainingBudget, 4300.0);
+
+      // Gelirler filtresi yalnizca gelirleri getirir
+      controller.setFilter(FilterPaymentType.income);
+      expect(controller.filteredTransactions.length, 2);
+      controller.setFilter(FilterPaymentType.all);
+
+      // Sabit butce tekrar acilirsa: limit (30000) + gelir (5500) = 35500
+      await controller.updateSettings(
+        controller.settings.copyWith(useFixedBudget: true),
+      );
+      expect(controller.summary.effectiveBudget, 35500.0);
+      expect(controller.summary.remainingBudget, 34300.0);
+    });
   });
 }

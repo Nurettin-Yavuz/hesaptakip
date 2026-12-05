@@ -1,5 +1,12 @@
 import 'dart:convert';
 
+enum TransactionType {
+  expense,
+  income;
+
+  String get displayName => this == TransactionType.income ? 'Gelir' : 'Gider';
+}
+
 enum PaymentType {
   creditCard,
   debitCard,
@@ -46,6 +53,7 @@ class TransactionItem {
   final String id;
   final String title;
   final double amount;
+  final TransactionType type;
   final PaymentType paymentType;
   final ExpenseCategory category;
   final DateTime date;
@@ -61,6 +69,7 @@ class TransactionItem {
     required this.id,
     required this.title,
     required this.amount,
+    this.type = TransactionType.expense,
     required this.paymentType,
     required this.category,
     required this.date,
@@ -73,10 +82,13 @@ class TransactionItem {
     this.cardName,
   });
 
+  bool get isIncome => type == TransactionType.income;
+
   TransactionItem copyWith({
     String? id,
     String? title,
     double? amount,
+    TransactionType? type,
     PaymentType? paymentType,
     ExpenseCategory? category,
     DateTime? date,
@@ -92,6 +104,7 @@ class TransactionItem {
       id: id ?? this.id,
       title: title ?? this.title,
       amount: amount ?? this.amount,
+      type: type ?? this.type,
       paymentType: paymentType ?? this.paymentType,
       category: category ?? this.category,
       date: date ?? this.date,
@@ -110,6 +123,7 @@ class TransactionItem {
       'id': id,
       'title': title,
       'amount': amount,
+      'type': type.name,
       'paymentType': paymentType.name,
       'category': category.key,
       'date': date.toIso8601String(),
@@ -128,6 +142,10 @@ class TransactionItem {
       id: map['id'] as String,
       title: map['title'] as String,
       amount: (map['amount'] as num).toDouble(),
+      type: TransactionType.values.firstWhere(
+        (e) => e.name == map['type'],
+        orElse: () => TransactionType.expense,
+      ),
       paymentType: PaymentType.values.firstWhere(
         (e) => e.name == map['paymentType'],
         orElse: () => PaymentType.cash,
@@ -198,6 +216,7 @@ class AppSettings {
   final int cutOffDay;
   final int paymentDueDay;
   final double defaultMonthlyLimit;
+  final bool useFixedBudget;
   final bool hideSensitiveAmounts;
   final List<String> skippedRecurringKeys;
 
@@ -206,6 +225,7 @@ class AppSettings {
     this.cutOffDay = 1,
     this.paymentDueDay = 10,
     this.defaultMonthlyLimit = 30000.0,
+    this.useFixedBudget = true,
     this.hideSensitiveAmounts = false,
     this.skippedRecurringKeys = const [],
   });
@@ -215,6 +235,7 @@ class AppSettings {
         'cutOffDay': cutOffDay,
         'paymentDueDay': paymentDueDay,
         'defaultMonthlyLimit': defaultMonthlyLimit,
+        'useFixedBudget': useFixedBudget,
         'hideSensitiveAmounts': hideSensitiveAmounts,
         'skippedRecurringKeys': skippedRecurringKeys,
       };
@@ -224,6 +245,7 @@ class AppSettings {
         cutOffDay: (map['cutOffDay'] as num?)?.toInt() ?? 1,
         paymentDueDay: (map['paymentDueDay'] as num?)?.toInt() ?? 10,
         defaultMonthlyLimit: (map['defaultMonthlyLimit'] as num?)?.toDouble() ?? 30000.0,
+        useFixedBudget: map['useFixedBudget'] as bool? ?? true,
         hideSensitiveAmounts: map['hideSensitiveAmounts'] as bool? ?? false,
         skippedRecurringKeys: (map['skippedRecurringKeys'] as List<dynamic>?)
                 ?.map((e) => e.toString())
@@ -241,6 +263,7 @@ class AppSettings {
     int? cutOffDay,
     int? paymentDueDay,
     double? defaultMonthlyLimit,
+    bool? useFixedBudget,
     bool? hideSensitiveAmounts,
     List<String>? skippedRecurringKeys,
   }) {
@@ -249,6 +272,7 @@ class AppSettings {
       cutOffDay: cutOffDay ?? this.cutOffDay,
       paymentDueDay: paymentDueDay ?? this.paymentDueDay,
       defaultMonthlyLimit: defaultMonthlyLimit ?? this.defaultMonthlyLimit,
+      useFixedBudget: useFixedBudget ?? this.useFixedBudget,
       hideSensitiveAmounts: hideSensitiveAmounts ?? this.hideSensitiveAmounts,
       skippedRecurringKeys: skippedRecurringKeys ?? this.skippedRecurringKeys,
     );
@@ -259,7 +283,9 @@ class BudgetSummary {
   final double creditCardTotal;
   final double debitCardTotal;
   final double cashTotal;
+  final double incomeTotal;
   final double monthlyLimit;
+  final bool useFixedBudget;
   final int daysInMonth;
   final int currentDay;
   final double previousMonthTotal;
@@ -268,13 +294,19 @@ class BudgetSummary {
     required this.creditCardTotal,
     this.debitCardTotal = 0.0,
     required this.cashTotal,
+    this.incomeTotal = 0.0,
     required this.monthlyLimit,
+    this.useFixedBudget = true,
     this.daysInMonth = 30,
     this.currentDay = 1,
     this.previousMonthTotal = 0.0,
   });
 
   double get grandTotal => creditCardTotal + debitCardTotal + cashTotal;
+
+  /// Sabit bütçe açıksa: sabit limit + eklenen gelirler.
+  /// Sabit bütçe kapalıysa (esnek bakiye modu): yalnızca eklenen gelirlerin toplamı.
+  double get effectiveBudget => (useFixedBudget ? monthlyLimit : 0.0) + incomeTotal;
 
   double get creditCardRatio =>
       grandTotal > 0 ? (creditCardTotal / grandTotal) * 100 : 0.0;
@@ -285,10 +317,11 @@ class BudgetSummary {
   double get cashRatio =>
       grandTotal > 0 ? (cashTotal / grandTotal) * 100 : 0.0;
 
-  double get remainingBudget => monthlyLimit - grandTotal;
+  double get remainingBudget => effectiveBudget - grandTotal;
 
-  double get budgetUsageRatio =>
-      monthlyLimit > 0 ? (grandTotal / monthlyLimit).clamp(0.0, 1.0) : 0.0;
+  double get budgetUsageRatio => effectiveBudget > 0
+      ? (grandTotal / effectiveBudget).clamp(0.0, 1.0)
+      : (grandTotal > 0 ? 1.0 : 0.0);
 
   double get dailySafeBudget {
     final remainingDays = (daysInMonth - currentDay + 1).clamp(1, 31);

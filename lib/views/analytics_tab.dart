@@ -50,7 +50,8 @@ class AnalyticsTab extends StatelessWidget {
     final currencySymbol = controller.settings.currencySymbol;
     final topCategory = controller.topExpenseCategory;
     final peakExpense = controller.peakExpense;
-    final isProjectedOver = summary.projectedMonthEndTotal > summary.monthlyLimit;
+    final isProjectedOver = summary.effectiveBudget > 0 &&
+        summary.projectedMonthEndTotal > summary.effectiveBudget;
 
     return SingleChildScrollView(
       key: const PageStorageKey<String>('analytics_tab_scroll'),

@@ -56,17 +56,22 @@ class _AppShellState extends State<AppShell> {
     super.dispose();
   }
 
-  void _openEditor([TransactionItem? itemToEdit]) {
+  void _openEditor([
+    TransactionItem? itemToEdit,
+    TransactionType initialType = TransactionType.expense,
+  ]) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => ExpenseEditorSheet(
         existingItem: itemToEdit,
+        initialType: initialType,
         registeredCards: _controller.creditCards,
         currencySymbol: _controller.settings.currencySymbol,
         onSave: ({
           required String title,
           required double amount,
+          required TransactionType type,
           required PaymentType paymentType,
           required ExpenseCategory category,
           required DateTime date,
@@ -80,6 +85,7 @@ class _AppShellState extends State<AppShell> {
               itemToEdit.copyWith(
                 title: title,
                 amount: amount,
+                type: type,
                 paymentType: paymentType,
                 category: category,
                 date: date,
@@ -93,6 +99,7 @@ class _AppShellState extends State<AppShell> {
             _controller.addTransaction(
               title: title,
               amount: amount,
+              type: type,
               paymentType: paymentType,
               category: category,
               date: date,
@@ -101,7 +108,14 @@ class _AppShellState extends State<AppShell> {
               isRecurring: isRecurring,
               cardName: cardName,
             );
-            if (paymentType == PaymentType.creditCard && installmentCount > 1) {
+            final symbol = _controller.settings.currencySymbol;
+            if (type == TransactionType.income) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('+$symbol${amount.toStringAsFixed(0)} bakiyeye eklendi.'),
+                ),
+              );
+            } else if (paymentType == PaymentType.creditCard && installmentCount > 1) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text('$installmentCount taksit takip eden aylara otomatik dağıtıldı.'),
@@ -228,6 +242,7 @@ class _AppShellState extends State<AppShell> {
                       searchController: _searchController,
                       horizontalGutter: gutter,
                       onEditLimit: _openEditLimitDialog,
+                      onAddIncome: () => _openEditor(null, TransactionType.income),
                       onOpenEditor: _openEditor,
                     ),
                     AnalyticsTab(
