@@ -128,82 +128,81 @@ class BudgetOverviewCard extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
 
-          // Ana tutar (sola yaslı) + yalnızca harcama varsa MoM değişim göstergesi
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Flexible(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: AmountText(
-                    amount: summary.grandTotal,
-                    fontSize: 32,
-                    color: tokens.textPrimary,
-                    hideAmount: hideAmounts,
-                    animate: true,
-                    currencySymbol: currencySymbol,
-                  ),
-                ),
-              ),
-              if (hasMom && summary.grandTotal > 0 && !hideAmounts) ...[
-                const SizedBox(width: 10),
-                Text(
-                  '${momChange > 0 ? '+' : ''}${momChange.toStringAsFixed(0)}% geçen ay',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: momChange > 0 ? tokens.danger : tokens.cashTone,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 6),
-
-          // Kalan bakiye / bütçe (tek temiz metin satırı, rozet kalabalığı olmadan)
-          Row(
-            children: [
-              Text(
-                isOverBudget
-                    ? (summary.useFixedBudget ? 'Bütçe aşımı: ' : 'Bakiye açığı: ')
-                    : (summary.useFixedBudget ? 'Kalan bütçe: ' : 'Kalan bakiye: '),
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: isOverBudget ? tokens.danger : tokens.textSecondary,
-                ),
-              ),
-              AmountText(
-                amount: summary.remainingBudget.abs(),
-                fontSize: 12,
-                color: isOverBudget ? tokens.danger : tokens.textPrimary,
-                hideAmount: hideAmounts,
-                showDecimals: false,
-                currencySymbol: currencySymbol,
-              ),
-              if (summary.incomeTotal > 0 && summary.useFixedBudget) ...[
-                Text(
-                  '  •  ',
-                  style: TextStyle(fontSize: 12, color: tokens.textMuted),
-                ),
+          // Ana tutar ve kalan bakiye ortalı odak bloğu
+          Center(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
                 AmountText(
-                  amount: summary.incomeTotal,
-                  fontSize: 12,
-                  color: tokens.cashTone,
+                  amount: summary.grandTotal,
+                  fontSize: 32,
+                  color: tokens.textPrimary,
                   hideAmount: hideAmounts,
-                  showDecimals: false,
+                  animate: true,
                   currencySymbol: currencySymbol,
-                  showPlusSign: true,
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  runSpacing: 2,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          isOverBudget
+                              ? (summary.useFixedBudget ? 'Bütçe aşımı: ' : 'Bakiye açığı: ')
+                              : (summary.useFixedBudget ? 'Kalan bütçe: ' : 'Kalan bakiye: '),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: isOverBudget ? tokens.danger : tokens.textSecondary,
+                          ),
+                        ),
+                        AmountText(
+                          amount: summary.remainingBudget.abs(),
+                          fontSize: 12,
+                          color: isOverBudget ? tokens.danger : tokens.textPrimary,
+                          hideAmount: hideAmounts,
+                          showDecimals: false,
+                          currencySymbol: currencySymbol,
+                        ),
+                      ],
+                    ),
+                    if (summary.incomeTotal > 0 && summary.useFixedBudget) ...[
+                      Text('•', style: TextStyle(fontSize: 12, color: tokens.textMuted)),
+                      AmountText(
+                        amount: summary.incomeTotal,
+                        fontSize: 12,
+                        color: tokens.cashTone,
+                        hideAmount: hideAmounts,
+                        showDecimals: false,
+                        currencySymbol: currencySymbol,
+                        showPlusSign: true,
+                      ),
+                    ],
+                    if (hasMom && summary.grandTotal > 0 && !hideAmounts) ...[
+                      Text('•', style: TextStyle(fontSize: 12, color: tokens.textMuted)),
+                      Text(
+                        '${momChange > 0 ? '+' : ''}${momChange.toStringAsFixed(0)}% geçen ay',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: momChange > 0 ? tokens.danger : tokens.cashTone,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ],
-            ],
+            ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
 
           // 120 FPS Akıcı 3-Segmentli CustomPainter Oran & Bütçe Çubuğu
           RepaintBoundary(
