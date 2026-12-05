@@ -106,13 +106,9 @@ class BudgetOverviewCard extends StatelessWidget {
                     HapticFeedback.selectionClick();
                     onAddIncome!();
                   },
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: tokens.cashToneSubtle,
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                    ),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -121,8 +117,8 @@ class BudgetOverviewCard extends StatelessWidget {
                         Text(
                           'Gelir Ekle',
                           style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
                             color: tokens.cashTone,
                           ),
                         ),
@@ -134,101 +130,77 @@ class BudgetOverviewCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
 
-          // Ana tutar + MoM değişim göstergesi
+          // Ana tutar (sola yaslı) + yalnızca harcama varsa MoM değişim göstergesi
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Expanded(
-                child: AmountText(
-                  amount: summary.grandTotal,
-                  fontSize: 32,
-                  color: tokens.textPrimary,
-                  hideAmount: hideAmounts,
-                  animate: true,
-                  currencySymbol: currencySymbol,
+              Flexible(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: AmountText(
+                    amount: summary.grandTotal,
+                    fontSize: 32,
+                    color: tokens.textPrimary,
+                    hideAmount: hideAmounts,
+                    animate: true,
+                    currencySymbol: currencySymbol,
+                  ),
                 ),
               ),
-              if (hasMom && !hideAmounts)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: momChange > 0 ? tokens.dangerSubtle : tokens.cashToneSubtle,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                  child: Text(
-                    '${momChange > 0 ? '+' : ''}${momChange.toStringAsFixed(0)}% geçen ay',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: momChange > 0 ? tokens.danger : tokens.cashTone,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+              if (hasMom && summary.grandTotal > 0 && !hideAmounts) ...[
+                const SizedBox(width: 10),
+                Text(
+                  '${momChange > 0 ? '+' : ''}${momChange.toStringAsFixed(0)}% geçen ay',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: momChange > 0 ? tokens.danger : tokens.cashTone,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 6),
 
-          // Kalan / Aşım özeti + eklenen gelir bilgisi
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 4,
+          // Kalan bakiye / bütçe (tek temiz metin satırı, rozet kalabalığı olmadan)
+          Row(
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    isOverBudget
-                        ? (summary.useFixedBudget ? 'Bütçe aşımı: ' : 'Bakiye açığı: ')
-                        : (summary.useFixedBudget ? 'Kalan bütçe: ' : 'Kalan bakiye: '),
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: isOverBudget ? tokens.danger : tokens.textSecondary,
-                    ),
-                  ),
-                  AmountText(
-                    amount: summary.remainingBudget.abs(),
-                    fontSize: 12,
-                    color: isOverBudget ? tokens.danger : tokens.textPrimary,
-                    hideAmount: hideAmounts,
-                    showDecimals: false,
-                    currencySymbol: currencySymbol,
-                  ),
-                ],
-              ),
-              if (summary.incomeTotal > 0)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: tokens.cashToneSubtle,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AmountText(
-                        amount: summary.incomeTotal,
-                        fontSize: 11,
-                        color: tokens.cashTone,
-                        hideAmount: hideAmounts,
-                        showDecimals: false,
-                        currencySymbol: currencySymbol,
-                        showPlusSign: true,
-                      ),
-                      Text(
-                        ' gelir',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: tokens.cashTone,
-                        ),
-                      ),
-                    ],
-                  ),
+              Text(
+                isOverBudget
+                    ? (summary.useFixedBudget ? 'Bütçe aşımı: ' : 'Bakiye açığı: ')
+                    : (summary.useFixedBudget ? 'Kalan bütçe: ' : 'Kalan bakiye: '),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: isOverBudget ? tokens.danger : tokens.textSecondary,
                 ),
+              ),
+              AmountText(
+                amount: summary.remainingBudget.abs(),
+                fontSize: 12,
+                color: isOverBudget ? tokens.danger : tokens.textPrimary,
+                hideAmount: hideAmounts,
+                showDecimals: false,
+                currencySymbol: currencySymbol,
+              ),
+              if (summary.incomeTotal > 0 && summary.useFixedBudget) ...[
+                Text(
+                  '  •  ',
+                  style: TextStyle(fontSize: 12, color: tokens.textMuted),
+                ),
+                AmountText(
+                  amount: summary.incomeTotal,
+                  fontSize: 12,
+                  color: tokens.cashTone,
+                  hideAmount: hideAmounts,
+                  showDecimals: false,
+                  currencySymbol: currencySymbol,
+                  showPlusSign: true,
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 14),
@@ -307,22 +279,16 @@ class BudgetOverviewCard extends StatelessWidget {
           if (cutOffDate != null && paymentDueDate != null) ...[
             const SizedBox(height: 14),
             Divider(height: 1, thickness: 0.7, color: tokens.divider),
-            const SizedBox(height: 11),
+            const SizedBox(height: 10),
             Row(
               children: [
-                Icon(
-                  Icons.event_note_outlined,
-                  size: 14,
-                  color: tokens.textMuted,
-                ),
-                const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    'Kesim: ${_shortDateFormat.format(cutOffDate!)} • Son Ödeme: ${_shortDateFormat.format(paymentDueDate!)}',
+                    'Kesim ${_shortDateFormat.format(cutOffDate!)} • Son Ödeme ${_shortDateFormat.format(paymentDueDate!)}',
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w500,
-                      color: tokens.textSecondary,
+                      color: tokens.textMuted,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                     maxLines: 1,
@@ -331,7 +297,7 @@ class BudgetOverviewCard extends StatelessWidget {
                 ),
                 if (daysUntilPaymentDue != null) ...[
                   const SizedBox(width: 8),
-                  _DueCountdownBadge(daysLeft: daysUntilPaymentDue!),
+                  _DueCountdownText(daysLeft: daysUntilPaymentDue!),
                 ],
               ],
             ),
@@ -342,50 +308,38 @@ class BudgetOverviewCard extends StatelessWidget {
   }
 }
 
-class _DueCountdownBadge extends StatelessWidget {
+class _DueCountdownText extends StatelessWidget {
   final int daysLeft;
 
-  const _DueCountdownBadge({required this.daysLeft});
+  const _DueCountdownText({required this.daysLeft});
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final String label;
     final Color fg;
-    final Color bg;
 
     if (daysLeft < 0) {
       label = '${daysLeft.abs()} gün geçti';
       fg = tokens.danger;
-      bg = tokens.dangerSubtle;
     } else if (daysLeft == 0) {
       label = 'Bugün';
       fg = tokens.danger;
-      bg = tokens.dangerSubtle;
     } else if (daysLeft <= 3) {
       label = '$daysLeft gün kaldı';
       fg = tokens.warning;
-      bg = tokens.warningSubtle;
     } else {
-      label = '$daysLeft gün kaldı';
-      fg = tokens.textSecondary;
-      bg = tokens.surfaceElevated;
+      label = '$daysLeft gün';
+      fg = tokens.textMuted;
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 10.5,
-          fontWeight: FontWeight.w600,
-          color: fg,
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ),
+    return Text(
+      label,
+      style: TextStyle(
+        fontSize: 11.5,
+        fontWeight: daysLeft <= 3 ? FontWeight.w600 : FontWeight.w500,
+        color: fg,
+        fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
   }
