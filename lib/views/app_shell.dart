@@ -61,8 +61,7 @@ class _AppShellState extends State<AppShell> {
         }) {
           if (itemToEdit != null) {
             _controller.updateTransaction(
-              TransactionItem(
-                id: itemToEdit.id,
+              itemToEdit.copyWith(
                 title: title,
                 amount: amount,
                 paymentType: paymentType,
@@ -86,6 +85,19 @@ class _AppShellState extends State<AppShell> {
               isRecurring: isRecurring,
               cardName: cardName,
             );
+            if (paymentType == PaymentType.creditCard && installmentCount > 1) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('$installmentCount taksit takip eden aylara otomatik dağıtıldı.'),
+                ),
+              );
+            } else if (isRecurring) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Sabit ödeme sonraki aylara otomatik yansıtılacak.'),
+                ),
+              );
+            }
           }
         },
       ),
@@ -93,48 +105,11 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _openEditLimitDialog() {
-    final tokens = context.tokens;
-    final limitCtrl = TextEditingController(
-      text: _controller.monthlyLimit.toStringAsFixed(0),
-    );
-
     showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(
-          'Aylık Bütçe Limiti',
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.4,
-            color: tokens.textPrimary,
-          ),
-        ),
-        content: TextField(
-          controller: limitCtrl,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            labelText: 'Hedef Bütçe (₺)',
-            hintText: 'Örn: 30000',
-            prefixText: '₺ ',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Vazgeç'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final parsed = double.tryParse(limitCtrl.text.trim()) ?? _controller.monthlyLimit;
-              if (parsed > 0) {
-                _controller.updateMonthlyLimit(parsed);
-              }
-              Navigator.pop(ctx);
-            },
-            child: const Text('Kaydet'),
-          ),
-        ],
+      builder: (_) => _EditLimitDialog(
+        initialLimit: _controller.monthlyLimit,
+        onSave: (parsed) => _controller.updateMonthlyLimit(parsed),
       ),
     );
   }
@@ -485,6 +460,76 @@ class _AppShellState extends State<AppShell> {
           },
         );
       },
+    );
+  }
+}
+
+class _EditLimitDialog extends StatefulWidget {
+  final double initialLimit;
+  final ValueChanged<double> onSave;
+
+  const _EditLimitDialog({
+    required this.initialLimit,
+    required this.onSave,
+  });
+
+  @override
+  State<_EditLimitDialog> createState() => _EditLimitDialogState();
+}
+
+class _EditLimitDialogState extends State<_EditLimitDialog> {
+  late final TextEditingController _limitCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _limitCtrl = TextEditingController(text: widget.initialLimit.toStringAsFixed(0));
+  }
+
+  @override
+  void dispose() {
+    _limitCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    return AlertDialog(
+      title: Text(
+        'Aylık Bütçe Limiti',
+        style: TextStyle(
+          fontSize: 17,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.4,
+          color: tokens.textPrimary,
+        ),
+      ),
+      content: TextField(
+        controller: _limitCtrl,
+        keyboardType: TextInputType.number,
+        decoration: const InputDecoration(
+          labelText: 'Hedef Bütçe (₺)',
+          hintText: 'Örn: 30000',
+          prefixText: '₺ ',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Vazgeç'),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            final parsed = double.tryParse(_limitCtrl.text.trim()) ?? widget.initialLimit;
+            if (parsed > 0) {
+              widget.onSave(parsed);
+            }
+            Navigator.pop(context);
+          },
+          child: const Text('Kaydet'),
+        ),
+      ],
     );
   }
 }

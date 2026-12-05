@@ -16,92 +16,24 @@ class AnalyticsTab extends StatelessWidget {
   });
 
   void _showAddCardDialog(BuildContext context) {
-    final tokens = context.tokens;
-    final nameCtrl = TextEditingController();
-    final bankCtrl = TextEditingController();
-    final limitCtrl = TextEditingController();
-    final cutOffCtrl = TextEditingController(text: '15');
-    final dueCtrl = TextEditingController(text: '25');
-
     showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(
-          'Yeni Kredi Kartı',
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.4,
-            color: tokens.textPrimary,
-          ),
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'Kart Adı (Örn: Bonus Platinum)'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: bankCtrl,
-                decoration: const InputDecoration(labelText: 'Banka (Örn: Garanti BBVA)'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: limitCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Kart Limiti (₺)'),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: cutOffCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Kesim Günü'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      controller: dueCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Son Ödeme'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Vazgeç'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final limit = double.tryParse(limitCtrl.text.replaceAll(',', '.')) ?? 0;
-              final cutOff = int.tryParse(cutOffCtrl.text) ?? 15;
-              final due = int.tryParse(dueCtrl.text) ?? 25;
-              if (nameCtrl.text.trim().isNotEmpty && limit > 0) {
-                HapticFeedback.mediumImpact();
-                controller.addCreditCard(
-                  cardName: nameCtrl.text.trim(),
-                  bankName: bankCtrl.text.trim().isEmpty ? 'Banka' : bankCtrl.text.trim(),
-                  cardLimit: limit,
-                  cutOffDay: cutOff.clamp(1, 31),
-                  paymentDueDay: due.clamp(1, 31),
-                );
-                Navigator.pop(ctx);
-              }
-            },
-            child: const Text('Kaydet'),
-          ),
-        ],
+      builder: (_) => _AddCardDialog(
+        onAdd: ({
+          required String cardName,
+          required String bankName,
+          required double cardLimit,
+          required int cutOffDay,
+          required int paymentDueDay,
+        }) {
+          controller.addCreditCard(
+            cardName: cardName,
+            bankName: bankName,
+            cardLimit: cardLimit,
+            cutOffDay: cutOffDay,
+            paymentDueDay: paymentDueDay,
+          );
+        },
       ),
     );
   }
@@ -628,6 +560,122 @@ class _ChartLegendItem extends StatelessWidget {
           color: tokens.textPrimary,
           hideAmount: hideAmounts,
           showDecimals: false,
+        ),
+      ],
+    );
+  }
+}
+
+class _AddCardDialog extends StatefulWidget {
+  final void Function({
+    required String cardName,
+    required String bankName,
+    required double cardLimit,
+    required int cutOffDay,
+    required int paymentDueDay,
+  }) onAdd;
+
+  const _AddCardDialog({required this.onAdd});
+
+  @override
+  State<_AddCardDialog> createState() => _AddCardDialogState();
+}
+
+class _AddCardDialogState extends State<_AddCardDialog> {
+  final _nameCtrl = TextEditingController();
+  final _bankCtrl = TextEditingController();
+  final _limitCtrl = TextEditingController();
+  final _cutOffCtrl = TextEditingController(text: '15');
+  final _dueCtrl = TextEditingController(text: '25');
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _bankCtrl.dispose();
+    _limitCtrl.dispose();
+    _cutOffCtrl.dispose();
+    _dueCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    return AlertDialog(
+      title: Text(
+        'Yeni Kredi Kartı',
+        style: TextStyle(
+          fontSize: 17,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.4,
+          color: tokens.textPrimary,
+        ),
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _nameCtrl,
+              decoration: const InputDecoration(labelText: 'Kart Adı (Örn: Bonus Platinum)'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _bankCtrl,
+              decoration: const InputDecoration(labelText: 'Banka (Örn: Garanti BBVA)'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _limitCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Kart Limiti (₺)'),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _cutOffCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Kesim Günü'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: _dueCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Son Ödeme'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Vazgeç'),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            final limit = double.tryParse(_limitCtrl.text.replaceAll(',', '.')) ?? 0;
+            final cutOff = int.tryParse(_cutOffCtrl.text) ?? 15;
+            final due = int.tryParse(_dueCtrl.text) ?? 25;
+            if (_nameCtrl.text.trim().isNotEmpty && limit > 0) {
+              HapticFeedback.mediumImpact();
+              widget.onAdd(
+                cardName: _nameCtrl.text.trim(),
+                bankName: _bankCtrl.text.trim().isEmpty ? 'Banka' : _bankCtrl.text.trim(),
+                cardLimit: limit,
+                cutOffDay: cutOff.clamp(1, 31),
+                paymentDueDay: due.clamp(1, 31),
+              );
+              Navigator.pop(context);
+            }
+          },
+          child: const Text('Kaydet'),
         ),
       ],
     );

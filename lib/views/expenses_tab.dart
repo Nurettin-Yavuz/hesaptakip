@@ -210,6 +210,11 @@ class ExpensesTab extends StatelessWidget {
                       hideAmounts: hideAmounts,
                       onTap: () => onOpenEditor(item),
                       onDelete: () => controller.deleteTransaction(item.id),
+                      onDeleteSeries: item.installmentCount > 1 && item.installmentGroupId != null
+                          ? () => controller.deleteInstallmentGroup(item.installmentGroupId!)
+                          : item.isRecurring
+                              ? () => controller.stopRecurringSeries(item)
+                              : null,
                     );
                   },
                 ),

@@ -263,19 +263,118 @@ class TransactionController extends ChangeNotifier {
     final cardsRes = await _repository.getCreditCards();
     _creditCards = cardsRes.dataOrNull ?? [];
 
+    await _ensureRecurringForMonth(_selectedMonth, persist: true);
+
     _isLoading = false;
     notifyListeners();
+  }
+
+  /// Ay taşmalarını önleyerek (ör. 31 Ocak + 1 ay -> 28 Şubat) güvenli ay ekler.
+  static DateTime addMonthsClamped(DateTime date, int monthsToAdd) {
+    final targetMonthStart = DateTime(date.year, date.month + monthsToAdd, 1);
+    final lastDayOfTarget =
+        DateTime(targetMonthStart.year, targetMonthStart.month + 1, 0).day;
+    final clampedDay = date.day > lastDayOfTarget ? lastDayOfTarget : date.day;
+    return DateTime(
+      targetMonthStart.year,
+      targetMonthStart.month,
+      clampedDay,
+      date.hour,
+      date.minute,
+      date.second,
+    );
+  }
+
+  static String _monthKey(DateTime dt) => '${dt.year}-${dt.month}';
+
+  static int _monthSerial(DateTime dt) => dt.year * 12 + dt.month;
+
+  /// Seçili ayda eksik olan aktif sabit/düzenli ödemeleri önceki şablonlardan otomatik üretir.
+  Future<bool> _ensureRecurringForMonth(
+    DateTime targetMonth, {
+    bool persist = true,
+  }) async {
+    final targetSerial = _monthSerial(targetMonth);
+    final targetKey = _monthKey(targetMonth);
+
+    // Önceki aylardaki aktif sabit ödemelerin en güncel şablonlarını grupla
+    final templatesByGroup = <String, TransactionItem>{};
+    for (final item in _transactions) {
+      if (!item.isRecurring) continue;
+      if (_monthSerial(item.date) >= targetSerial) continue;
+      final groupId = item.recurringGroupId ?? item.id;
+      final existing = templatesByGroup[groupId];
+      if (existing == null || item.date.isAfter(existing.date)) {
+        templatesByGroup[groupId] = item;
+      }
+    }
+
+    if (templatesByGroup.isEmpty) return false;
+
+    final newItems = <TransactionItem>[];
+    for (final entry in templatesByGroup.entries) {
+      final groupId = entry.key;
+      final template = entry.value;
+
+      // Kullanıcı bu ayı özellikle sildiyse tekrar üretme
+      final skipKey = '$groupId:$targetKey';
+      if (_settings.skippedRecurringKeys.contains(skipKey)) continue;
+
+      // Hedef ayda aynı gruba ait kayıt zaten varsa tekrar üretme
+      final alreadyExists = _transactions.any((t) {
+        final tGroup = t.recurringGroupId ?? t.id;
+        return tGroup == groupId &&
+            t.date.year == targetMonth.year &&
+            t.date.month == targetMonth.month;
+      });
+      if (alreadyExists) continue;
+
+      final monthDiff = targetSerial - _monthSerial(template.date);
+      final targetDate = addMonthsClamped(template.date, monthDiff);
+
+      newItems.add(
+        TransactionItem(
+          id: _uuid.v4(),
+          title: template.title,
+          amount: template.amount,
+          paymentType: template.paymentType,
+          category: template.category,
+          date: targetDate,
+          note: template.note,
+          installmentCount: 1,
+          installmentIndex: 1,
+          isRecurring: true,
+          recurringGroupId: groupId,
+          cardName: template.cardName,
+        ),
+      );
+    }
+
+    if (newItems.isEmpty) return false;
+
+    _transactions.addAll(newItems);
+    _transactions.sort((a, b) => b.date.compareTo(a.date));
+    if (persist) {
+      await _repository.saveTransactions(_transactions);
+    }
+    return true;
   }
 
   void setSelectedMonth(DateTime month) {
     _selectedMonth = DateTime(month.year, month.month, 1);
     _selectedDayFilter = null;
+    _ensureRecurringForMonth(_selectedMonth).then((added) {
+      if (added) notifyListeners();
+    });
     notifyListeners();
   }
 
   void nextMonth() {
     _selectedMonth = DateTime(_selectedMonth.year, _selectedMonth.month + 1, 1);
     _selectedDayFilter = null;
+    _ensureRecurringForMonth(_selectedMonth).then((added) {
+      if (added) notifyListeners();
+    });
     notifyListeners();
   }
 
@@ -332,23 +431,71 @@ class TransactionController extends ChangeNotifier {
     required DateTime date,
     String? note,
     int installmentCount = 1,
+    bool splitInstallmentAmount = true,
     bool isRecurring = false,
     String? cardName,
   }) async {
-    final newItem = TransactionItem(
-      id: _uuid.v4(),
-      title: title.trim(),
-      amount: amount,
-      paymentType: paymentType,
-      category: category,
-      date: date,
-      note: note?.trim().isEmpty == true ? null : note?.trim(),
-      installmentCount: installmentCount,
-      isRecurring: isRecurring,
-      cardName: cardName?.trim().isEmpty == true ? null : cardName?.trim(),
-    );
+    final cleanTitle = title.trim();
+    final cleanNote = note?.trim().isEmpty == true ? null : note?.trim();
+    final cleanCard = cardName?.trim().isEmpty == true ? null : cardName?.trim();
+    final effectiveInstallments =
+        paymentType == PaymentType.creditCard && installmentCount > 1
+            ? installmentCount
+            : 1;
 
-    _transactions.insert(0, newItem);
+    if (effectiveInstallments > 1) {
+      final groupId = _uuid.v4();
+      final totalCents = (amount * 100).round();
+      final baseCents =
+          splitInstallmentAmount ? totalCents ~/ effectiveInstallments : totalCents;
+      final remainderCents = splitInstallmentAmount
+          ? totalCents - (baseCents * effectiveInstallments)
+          : 0;
+
+      for (int i = 0; i < effectiveInstallments; i++) {
+        final installmentCents = i == 0 ? baseCents + remainderCents : baseCents;
+        final installmentDate = addMonthsClamped(date, i);
+        _transactions.add(
+          TransactionItem(
+            id: _uuid.v4(),
+            title: cleanTitle,
+            amount: installmentCents / 100.0,
+            paymentType: paymentType,
+            category: category,
+            date: installmentDate,
+            note: cleanNote,
+            installmentCount: effectiveInstallments,
+            installmentIndex: i + 1,
+            installmentGroupId: groupId,
+            isRecurring: false,
+            cardName: cleanCard,
+          ),
+        );
+      }
+    } else {
+      final recurringGroupId = isRecurring ? _uuid.v4() : null;
+      final newItem = TransactionItem(
+        id: _uuid.v4(),
+        title: cleanTitle,
+        amount: amount,
+        paymentType: paymentType,
+        category: category,
+        date: date,
+        note: cleanNote,
+        installmentCount: 1,
+        installmentIndex: 1,
+        isRecurring: isRecurring,
+        recurringGroupId: recurringGroupId,
+        cardName: cleanCard,
+      );
+      _transactions.insert(0, newItem);
+
+      // Eğer geçmiş bir aya sabit ödeme eklendiyse seçili aya da otomatik yansıt
+      if (isRecurring && _monthSerial(date) < _monthSerial(_selectedMonth)) {
+        await _ensureRecurringForMonth(_selectedMonth, persist: false);
+      }
+    }
+
     _transactions.sort((a, b) => b.date.compareTo(a.date));
     notifyListeners();
     await _repository.saveTransactions(_transactions);
@@ -357,7 +504,11 @@ class TransactionController extends ChangeNotifier {
   Future<void> updateTransaction(TransactionItem updatedItem) async {
     final index = _transactions.indexWhere((e) => e.id == updatedItem.id);
     if (index != -1) {
-      _transactions[index] = updatedItem;
+      var itemToSave = updatedItem;
+      if (itemToSave.isRecurring && itemToSave.recurringGroupId == null) {
+        itemToSave = itemToSave.copyWith(recurringGroupId: itemToSave.id);
+      }
+      _transactions[index] = itemToSave;
       _transactions.sort((a, b) => b.date.compareTo(a.date));
       notifyListeners();
       await _repository.saveTransactions(_transactions);
@@ -365,7 +516,51 @@ class TransactionController extends ChangeNotifier {
   }
 
   Future<void> deleteTransaction(String id) async {
-    _transactions.removeWhere((e) => e.id == id);
+    final idx = _transactions.indexWhere((e) => e.id == id);
+    if (idx == -1) return;
+    final removed = _transactions.removeAt(idx);
+
+    if (removed.isRecurring) {
+      final groupId = removed.recurringGroupId ?? removed.id;
+      final skipKey = '$groupId:${_monthKey(removed.date)}';
+      if (!_settings.skippedRecurringKeys.contains(skipKey)) {
+        _settings = _settings.copyWith(
+          skippedRecurringKeys: [..._settings.skippedRecurringKeys, skipKey],
+        );
+        await _repository.saveSettings(_settings);
+      }
+    }
+
+    notifyListeners();
+    await _repository.saveTransactions(_transactions);
+  }
+
+  /// Aynı taksit planındaki tüm aylara yayılmış taksitleri siler.
+  Future<void> deleteInstallmentGroup(String groupId) async {
+    _transactions.removeWhere((e) => e.installmentGroupId == groupId);
+    notifyListeners();
+    await _repository.saveTransactions(_transactions);
+  }
+
+  /// Sabit ödemeyi bu aydan itibaren durdurur: bu ve sonraki aylardaki kopyaları siler,
+  /// geçmiş aylardaki kayıtların tekrarlamasını kapatır.
+  Future<void> stopRecurringSeries(TransactionItem item) async {
+    final groupId = item.recurringGroupId ?? item.id;
+    final cutoffSerial = _monthSerial(item.date);
+
+    _transactions.removeWhere((t) {
+      final tGroup = t.recurringGroupId ?? t.id;
+      return tGroup == groupId && _monthSerial(t.date) >= cutoffSerial;
+    });
+
+    for (int i = 0; i < _transactions.length; i++) {
+      final t = _transactions[i];
+      final tGroup = t.recurringGroupId ?? t.id;
+      if (tGroup == groupId && t.isRecurring) {
+        _transactions[i] = t.copyWith(isRecurring: false);
+      }
+    }
+
     notifyListeners();
     await _repository.saveTransactions(_transactions);
   }
@@ -405,6 +600,10 @@ class TransactionController extends ChangeNotifier {
     _selectedCategoryFilter = null;
     _selectedDayFilter = null;
     _searchQuery = '';
+    if (_settings.skippedRecurringKeys.isNotEmpty) {
+      _settings = _settings.copyWith(skippedRecurringKeys: const []);
+      await _repository.saveSettings(_settings);
+    }
     notifyListeners();
     await _repository.clearAllData();
   }
@@ -421,13 +620,24 @@ class TransactionController extends ChangeNotifier {
     await _repository.saveSettings(newSettings);
   }
 
+  static String _escapeCsv(String value) {
+    return value
+        .replaceAll('"', '""')
+        .replaceAll('\r\n', ' ')
+        .replaceAll('\n', ' ')
+        .replaceAll('\r', ' ');
+  }
+
   String exportDataAsCsv() {
     final buffer = StringBuffer();
     buffer.writeln('Tarih,Baslik,Tutar,OdemeTuru,Kategori,Taksit,Kart,Sabit,Not');
     for (final item in _transactions) {
       final dateStr = DateFormat('yyyy-MM-dd HH:mm').format(item.date);
+      final installmentLabel = item.installmentCount > 1
+          ? '${item.installmentIndex}/${item.installmentCount}'
+          : '1';
       buffer.writeln(
-        '"$dateStr","${item.title}",${item.amount},"${item.paymentType.displayName}","${item.category.title}",${item.installmentCount},"${item.cardName ?? ''}","${item.isRecurring ? 'Evet' : 'Hayir'}","${item.note ?? ''}"',
+        '"$dateStr","${_escapeCsv(item.title)}",${item.amount},"${_escapeCsv(item.paymentType.displayName)}","${_escapeCsv(item.category.title)}","$installmentLabel","${_escapeCsv(item.cardName ?? '')}","${item.isRecurring ? 'Evet' : 'Hayir'}","${_escapeCsv(item.note ?? '')}"',
       );
     }
     return buffer.toString();

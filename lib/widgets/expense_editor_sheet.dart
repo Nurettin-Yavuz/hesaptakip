@@ -101,6 +101,8 @@ class _ExpenseEditorSheetState extends State<ExpenseEditorSheet> {
     final amount = double.tryParse(_amountController.text.replaceAll(',', '.').trim()) ?? 0.0;
 
     HapticFeedback.mediumImpact();
+    final effectiveInstallment =
+        _paymentType == PaymentType.creditCard ? _installmentCount : 1;
     widget.onSave(
       title: _titleController.text.trim(),
       amount: amount,
@@ -108,8 +110,8 @@ class _ExpenseEditorSheetState extends State<ExpenseEditorSheet> {
       category: _category,
       date: _selectedDate,
       note: _noteController.text.trim(),
-      installmentCount: _paymentType == PaymentType.creditCard ? _installmentCount : 1,
-      isRecurring: _isRecurring,
+      installmentCount: effectiveInstallment,
+      isRecurring: effectiveInstallment > 1 ? false : _isRecurring,
       cardName: _paymentType == PaymentType.creditCard ? _cardNameController.text.trim() : null,
     );
     Navigator.pop(context);
@@ -291,12 +293,60 @@ class _ExpenseEditorSheetState extends State<ExpenseEditorSheet> {
                               )
                               .toList(),
                           onChanged: (val) {
-                            if (val != null) setState(() => _installmentCount = val);
+                            if (val != null) {
+                              setState(() {
+                                _installmentCount = val;
+                                if (_installmentCount > 1) {
+                                  _isRecurring = false;
+                                }
+                              });
+                            }
                           },
                         ),
                       ),
                     ],
                   ),
+                  if (!isEditing && _installmentCount > 1) ...[
+                    const SizedBox(height: 10),
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _amountController,
+                      builder: (context, value, _) {
+                        final total =
+                            double.tryParse(value.text.replaceAll(',', '.').trim()) ?? 0.0;
+                        final perMonth = total > 0 ? total / _installmentCount : 0.0;
+                        final previewText = total > 0
+                            ? 'Aylık ₺${perMonth.toStringAsFixed(2)} x $_installmentCount ay olarak otomatik dağıtılacak'
+                            : 'Girilen toplam tutar $_installmentCount aya otomatik bölünür';
+                        return Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                          decoration: BoxDecoration(
+                            color: tokens.cardToneSubtle,
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.calendar_month_outlined,
+                                size: 15,
+                                color: tokens.cardTone,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  previewText,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: tokens.cardTone,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                   const SizedBox(height: 12),
                 ],
 
@@ -319,27 +369,28 @@ class _ExpenseEditorSheetState extends State<ExpenseEditorSheet> {
                 ),
                 const SizedBox(height: 8),
 
-                // Düzenli ödeme
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    'Düzenli / Sabit Ödeme',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: tokens.textPrimary,
+                // Düzenli ödeme (taksitli harcamalarda kapalı)
+                if (!(_paymentType == PaymentType.creditCard && _installmentCount > 1))
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      'Düzenli / Sabit Ödeme',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: tokens.textPrimary,
+                      ),
                     ),
+                    subtitle: Text(
+                      'Sonraki aylara otomatik olarak yansıtılır',
+                      style: TextStyle(fontSize: 12, color: tokens.textSecondary),
+                    ),
+                    value: _isRecurring,
+                    onChanged: (val) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _isRecurring = val);
+                    },
                   ),
-                  subtitle: Text(
-                    'Kira veya abonelik gibi aylık tekrarlayan gider',
-                    style: TextStyle(fontSize: 12, color: tokens.textSecondary),
-                  ),
-                  value: _isRecurring,
-                  onChanged: (val) {
-                    HapticFeedback.selectionClick();
-                    setState(() => _isRecurring = val);
-                  },
-                ),
                 const SizedBox(height: 8),
 
                 // Not

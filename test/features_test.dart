@@ -101,11 +101,114 @@ void main() {
       expect(controller.recurringTransactions.length, 1);
       expect(controller.recurringMonthlyTotal, 12000.0);
       expect(controller.installmentTransactions.length, 1);
-      expect(controller.installmentMonthlyTotal, 4500.0);
+      // 4500 TL 6 taksite otomatik bolunur -> bu ay 750 TL, toplamda 6 ay
+      expect(controller.installmentMonthlyTotal, closeTo(750.0, 0.01));
+      expect(
+        controller.allTransactions.where((t) => t.title == 'MacBook Taksit').length,
+        6,
+      );
 
       final csv = controller.exportDataAsCsv();
       expect(csv.contains('MacBook Taksit'), isTrue);
+      expect(csv.contains('1/6'), isTrue);
       expect(csv.contains('Kira'), isTrue);
+    });
+
+    test('Taksitli harcama kurus hassasiyetiyle aylara dagitilir ve ay sonu guvenli hesaplanir', () async {
+      final controller = TransactionController();
+      await controller.initialize();
+
+      // 31 Ocak 2026 tarihli 100 TL 3 taksit -> 31 Ocak (33.34), 28 Subat (33.33), 31 Mart (33.33)
+      await controller.addTransaction(
+        title: 'Kulaklik',
+        amount: 100.0,
+        paymentType: PaymentType.creditCard,
+        category: ExpenseCategory.giyim,
+        date: DateTime(2026, 1, 31, 14, 30),
+        installmentCount: 3,
+      );
+
+      final items = controller.allTransactions
+          .where((t) => t.title == 'Kulaklik')
+          .toList()
+        ..sort((a, b) => a.installmentIndex.compareTo(b.installmentIndex));
+
+      expect(items.length, 3);
+      expect(items[0].date.month, 1);
+      expect(items[0].date.day, 31);
+      expect(items[0].amount, closeTo(33.34, 0.001));
+      expect(items[0].installmentIndex, 1);
+
+      expect(items[1].date.month, 2);
+      expect(items[1].date.day, 28);
+      expect(items[1].amount, closeTo(33.33, 0.001));
+      expect(items[1].installmentIndex, 2);
+
+      expect(items[2].date.month, 3);
+      expect(items[2].date.day, 31);
+      expect(items[2].amount, closeTo(33.33, 0.001));
+      expect(items[2].installmentIndex, 3);
+
+      // Toplam kurus kurusuna 100.0
+      final sum = items.fold<double>(0.0, (s, e) => s + e.amount);
+      expect(sum, closeTo(100.0, 0.001));
+
+      // Tum taksit grubunu tek seferde silme
+      final groupId = items.first.installmentGroupId!;
+      await controller.deleteInstallmentGroup(groupId);
+      expect(controller.allTransactions.where((t) => t.title == 'Kulaklik'), isEmpty);
+    });
+
+    test('Sabit odeme sonraki aylara otomatik yansitilir, tek ay silme ve seri durdurma calisir', () async {
+      final controller = TransactionController();
+      await controller.initialize();
+
+      final baseMonth = DateTime(2026, 5, 1);
+      controller.setSelectedMonth(baseMonth);
+
+      await controller.addTransaction(
+        title: 'Ev Kirasi',
+        amount: 15000.0,
+        paymentType: PaymentType.cash,
+        category: ExpenseCategory.fatura,
+        date: DateTime(2026, 5, 5),
+        isRecurring: true,
+      );
+
+      expect(controller.currentMonthTransactions.length, 1);
+
+      // Haziran 2026'ya gec -> otomatik olusmali
+      controller.nextMonth();
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.selectedMonth.month, 6);
+      expect(controller.currentMonthTransactions.length, 1);
+      expect(controller.currentMonthTransactions.first.title, 'Ev Kirasi');
+      expect(controller.currentMonthTransactions.first.amount, 15000.0);
+
+      // Haziran ayini tekil sil -> tekrar Haziran'a gelindiginde yeniden olusmamali
+      final juneItem = controller.currentMonthTransactions.first;
+      await controller.deleteTransaction(juneItem.id);
+      expect(controller.currentMonthTransactions, isEmpty);
+
+      controller.previousMonth();
+      controller.nextMonth();
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.currentMonthTransactions, isEmpty);
+
+      // Temmuz 2026'ya gec -> aktif oldugu icin otomatik olusmali
+      controller.nextMonth();
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.selectedMonth.month, 7);
+      expect(controller.currentMonthTransactions.length, 1);
+
+      // Temmuz'dan itibaren seriyi durdur -> Agustos'ta artik olusmamali
+      await controller.stopRecurringSeries(controller.currentMonthTransactions.first);
+      expect(controller.currentMonthTransactions, isEmpty);
+
+      controller.nextMonth();
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.selectedMonth.month, 8);
+      expect(controller.currentMonthTransactions, isEmpty);
     });
 
     test('Sıralama, Arama, Günlük Filtre, Güncelleme ve Sıfırlama', () async {

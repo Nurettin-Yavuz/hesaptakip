@@ -12,14 +12,16 @@ class StorageService {
     final jsonList = prefs.getStringList(_transactionsKey);
     if (jsonList == null) return [];
 
-    try {
-      return jsonList
-          .map((item) => TransactionItem.fromJson(item))
-          .toList()
-        ..sort((a, b) => b.date.compareTo(a.date));
-    } catch (_) {
-      return [];
+    final items = <TransactionItem>[];
+    for (final raw in jsonList) {
+      try {
+        items.add(TransactionItem.fromJson(raw));
+      } catch (_) {
+        // Bozuk tekil kayıt tüm listenin kaybolmasına yol açmasın.
+      }
     }
+    items.sort((a, b) => b.date.compareTo(a.date));
+    return items;
   }
 
   Future<void> saveTransactions(List<TransactionItem> items) async {

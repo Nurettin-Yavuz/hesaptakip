@@ -33,10 +33,23 @@ class _SettingsTabState extends State<SettingsTab> {
     _cutOffController = TextEditingController(
       text: widget.controller.settings.cutOffDay.toString(),
     );
+    widget.controller.addListener(_syncControllers);
+  }
+
+  void _syncControllers() {
+    final limitText = widget.controller.monthlyLimit.toStringAsFixed(0);
+    if (_limitController.text != limitText) {
+      _limitController.text = limitText;
+    }
+    final cutOffText = widget.controller.settings.cutOffDay.toString();
+    if (_cutOffController.text != cutOffText) {
+      _cutOffController.text = cutOffText;
+    }
   }
 
   @override
   void dispose() {
+    widget.controller.removeListener(_syncControllers);
     _limitController.dispose();
     _cutOffController.dispose();
     super.dispose();
@@ -231,7 +244,7 @@ class _SettingsTabState extends State<SettingsTab> {
                                   onTap: () {
                                     if (isDark) {
                                       HapticFeedback.selectionClick();
-                                      widget.themeController.toggleTheme();
+                                      widget.themeController.setThemeMode(ThemeMode.light);
                                     }
                                   },
                                 ),
@@ -244,7 +257,7 @@ class _SettingsTabState extends State<SettingsTab> {
                                   onTap: () {
                                     if (!isDark) {
                                       HapticFeedback.selectionClick();
-                                      widget.themeController.toggleTheme();
+                                      widget.themeController.setThemeMode(ThemeMode.dark);
                                     }
                                   },
                                 ),

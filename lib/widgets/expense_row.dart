@@ -11,6 +11,7 @@ class ExpenseRow extends StatefulWidget {
   final TransactionItem item;
   final VoidCallback onTap;
   final VoidCallback onDelete;
+  final VoidCallback? onDeleteSeries;
   final bool hideAmounts;
   final int index;
 
@@ -19,6 +20,7 @@ class ExpenseRow extends StatefulWidget {
     required this.item,
     required this.onTap,
     required this.onDelete,
+    this.onDeleteSeries,
     this.hideAmounts = false,
     this.index = 0,
   });
@@ -32,9 +34,17 @@ class _ExpenseRowState extends State<ExpenseRow> {
 
   static final DateFormat _dateFormat = DateFormat('d MMM, HH:mm', 'tr_TR');
 
-  Future<bool?> _confirmDelete(BuildContext context) {
+  bool _deleteEntireSeries = false;
+
+  Future<bool?> _confirmDelete(BuildContext context) async {
     final tokens = context.tokens;
-    return showDialog<bool>(
+    final item = widget.item;
+    final isInstallmentSeries =
+        item.installmentCount > 1 && item.installmentGroupId != null && widget.onDeleteSeries != null;
+    final isRecurringSeries = item.isRecurring && widget.onDeleteSeries != null;
+    _deleteEntireSeries = false;
+
+    final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(
@@ -47,28 +57,55 @@ class _ExpenseRowState extends State<ExpenseRow> {
           ),
         ),
         content: Text(
-          '"${widget.item.title}" kaydını silmek istediğinizden emin misiniz?',
+          isInstallmentSeries
+              ? '"${item.title}" (${item.installmentIndex}/${item.installmentCount} Taksit) için yalnızca bu taksiti mi yoksa tüm taksit planını mı silmek istiyorsunuz?'
+              : isRecurringSeries
+                  ? '"${item.title}" düzenli bir ödeme. Yalnızca bu ayı mı silmek yoksa gelecek aylara yansımasını da durdurmak mı istiyorsunuz?'
+                  : '"${item.title}" kaydını silmek istediğinizden emin misiniz?',
           style: TextStyle(fontSize: 13, color: tokens.textSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () {
               HapticFeedback.lightImpact();
-              Navigator.pop(ctx, false);
+              Navigator.pop(ctx, 'cancel');
             },
             child: const Text('Vazgeç'),
           ),
+          if (isInstallmentSeries || isRecurringSeries)
+            TextButton(
+              onPressed: () {
+                HapticFeedback.mediumImpact();
+                Navigator.pop(ctx, 'single');
+              },
+              child: Text(
+                isInstallmentSeries ? 'Sadece Bu Taksit' : 'Sadece Bu Ay',
+                style: TextStyle(color: tokens.textPrimary, fontWeight: FontWeight.w600),
+              ),
+            ),
           ElevatedButton(
             onPressed: () {
               HapticFeedback.mediumImpact();
-              Navigator.pop(ctx, true);
+              Navigator.pop(ctx, (isInstallmentSeries || isRecurringSeries) ? 'series' : 'single');
             },
             style: ElevatedButton.styleFrom(backgroundColor: tokens.danger),
-            child: const Text('Sil'),
+            child: Text(
+              isInstallmentSeries
+                  ? 'Tüm Taksitler'
+                  : isRecurringSeries
+                      ? 'Seriyi Durdur'
+                      : 'Sil',
+            ),
           ),
         ],
       ),
     );
+
+    if (result == 'series') {
+      _deleteEntireSeries = true;
+      return true;
+    }
+    return result == 'single';
   }
 
   @override
@@ -90,7 +127,11 @@ class _ExpenseRowState extends State<ExpenseRow> {
         confirmDismiss: (_) => _confirmDelete(context),
         onDismissed: (_) {
           HapticFeedback.mediumImpact();
-          widget.onDelete();
+          if (_deleteEntireSeries && widget.onDeleteSeries != null) {
+            widget.onDeleteSeries!();
+          } else {
+            widget.onDelete();
+          }
         },
         background: Container(
           alignment: Alignment.centerRight,
@@ -218,7 +259,7 @@ class _ExpenseRowState extends State<ExpenseRow> {
       _dateFormat.format(item.date),
     ];
     if (item.installmentCount > 1) {
-      parts.add('${item.installmentCount} Taksit');
+      parts.add('${item.installmentIndex}/${item.installmentCount} Taksit');
     }
     return parts.join(' • ');
   }

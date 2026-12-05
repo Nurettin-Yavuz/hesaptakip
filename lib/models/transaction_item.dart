@@ -51,7 +51,10 @@ class TransactionItem {
   final DateTime date;
   final String? note;
   final int installmentCount;
+  final int installmentIndex;
+  final String? installmentGroupId;
   final bool isRecurring;
+  final String? recurringGroupId;
   final String? cardName;
 
   const TransactionItem({
@@ -63,7 +66,10 @@ class TransactionItem {
     required this.date,
     this.note,
     this.installmentCount = 1,
+    this.installmentIndex = 1,
+    this.installmentGroupId,
     this.isRecurring = false,
+    this.recurringGroupId,
     this.cardName,
   });
 
@@ -76,7 +82,10 @@ class TransactionItem {
     DateTime? date,
     String? note,
     int? installmentCount,
+    int? installmentIndex,
+    String? installmentGroupId,
     bool? isRecurring,
+    String? recurringGroupId,
     String? cardName,
   }) {
     return TransactionItem(
@@ -88,7 +97,10 @@ class TransactionItem {
       date: date ?? this.date,
       note: note ?? this.note,
       installmentCount: installmentCount ?? this.installmentCount,
+      installmentIndex: installmentIndex ?? this.installmentIndex,
+      installmentGroupId: installmentGroupId ?? this.installmentGroupId,
       isRecurring: isRecurring ?? this.isRecurring,
+      recurringGroupId: recurringGroupId ?? this.recurringGroupId,
       cardName: cardName ?? this.cardName,
     );
   }
@@ -103,7 +115,10 @@ class TransactionItem {
       'date': date.toIso8601String(),
       'note': note,
       'installmentCount': installmentCount,
+      'installmentIndex': installmentIndex,
+      'installmentGroupId': installmentGroupId,
       'isRecurring': isRecurring,
+      'recurringGroupId': recurringGroupId,
       'cardName': cardName,
     };
   }
@@ -121,7 +136,10 @@ class TransactionItem {
       date: DateTime.parse(map['date'] as String),
       note: map['note'] as String?,
       installmentCount: (map['installmentCount'] as num?)?.toInt() ?? 1,
+      installmentIndex: (map['installmentIndex'] as num?)?.toInt() ?? 1,
+      installmentGroupId: map['installmentGroupId'] as String?,
       isRecurring: map['isRecurring'] as bool? ?? false,
+      recurringGroupId: map['recurringGroupId'] as String?,
       cardName: map['cardName'] as String?,
     );
   }
@@ -180,12 +198,14 @@ class AppSettings {
   final int cutOffDay;
   final double defaultMonthlyLimit;
   final bool hideSensitiveAmounts;
+  final List<String> skippedRecurringKeys;
 
   const AppSettings({
     this.currencySymbol = '₺',
     this.cutOffDay = 1,
     this.defaultMonthlyLimit = 30000.0,
     this.hideSensitiveAmounts = false,
+    this.skippedRecurringKeys = const [],
   });
 
   Map<String, dynamic> toMap() => {
@@ -193,6 +213,7 @@ class AppSettings {
         'cutOffDay': cutOffDay,
         'defaultMonthlyLimit': defaultMonthlyLimit,
         'hideSensitiveAmounts': hideSensitiveAmounts,
+        'skippedRecurringKeys': skippedRecurringKeys,
       };
 
   factory AppSettings.fromMap(Map<String, dynamic> map) => AppSettings(
@@ -200,6 +221,10 @@ class AppSettings {
         cutOffDay: (map['cutOffDay'] as num?)?.toInt() ?? 1,
         defaultMonthlyLimit: (map['defaultMonthlyLimit'] as num?)?.toDouble() ?? 30000.0,
         hideSensitiveAmounts: map['hideSensitiveAmounts'] as bool? ?? false,
+        skippedRecurringKeys: (map['skippedRecurringKeys'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const [],
       );
 
   String toJson() => json.encode(toMap());
@@ -212,12 +237,14 @@ class AppSettings {
     int? cutOffDay,
     double? defaultMonthlyLimit,
     bool? hideSensitiveAmounts,
+    List<String>? skippedRecurringKeys,
   }) {
     return AppSettings(
       currencySymbol: currencySymbol ?? this.currencySymbol,
       cutOffDay: cutOffDay ?? this.cutOffDay,
       defaultMonthlyLimit: defaultMonthlyLimit ?? this.defaultMonthlyLimit,
       hideSensitiveAmounts: hideSensitiveAmounts ?? this.hideSensitiveAmounts,
+      skippedRecurringKeys: skippedRecurringKeys ?? this.skippedRecurringKeys,
     );
   }
 }
