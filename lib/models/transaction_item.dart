@@ -196,6 +196,7 @@ class CreditCardInfo {
 class AppSettings {
   final String currencySymbol;
   final int cutOffDay;
+  final int paymentDueDay;
   final double defaultMonthlyLimit;
   final bool hideSensitiveAmounts;
   final List<String> skippedRecurringKeys;
@@ -203,6 +204,7 @@ class AppSettings {
   const AppSettings({
     this.currencySymbol = '₺',
     this.cutOffDay = 1,
+    this.paymentDueDay = 10,
     this.defaultMonthlyLimit = 30000.0,
     this.hideSensitiveAmounts = false,
     this.skippedRecurringKeys = const [],
@@ -211,6 +213,7 @@ class AppSettings {
   Map<String, dynamic> toMap() => {
         'currencySymbol': currencySymbol,
         'cutOffDay': cutOffDay,
+        'paymentDueDay': paymentDueDay,
         'defaultMonthlyLimit': defaultMonthlyLimit,
         'hideSensitiveAmounts': hideSensitiveAmounts,
         'skippedRecurringKeys': skippedRecurringKeys,
@@ -219,6 +222,7 @@ class AppSettings {
   factory AppSettings.fromMap(Map<String, dynamic> map) => AppSettings(
         currencySymbol: map['currencySymbol'] as String? ?? '₺',
         cutOffDay: (map['cutOffDay'] as num?)?.toInt() ?? 1,
+        paymentDueDay: (map['paymentDueDay'] as num?)?.toInt() ?? 10,
         defaultMonthlyLimit: (map['defaultMonthlyLimit'] as num?)?.toDouble() ?? 30000.0,
         hideSensitiveAmounts: map['hideSensitiveAmounts'] as bool? ?? false,
         skippedRecurringKeys: (map['skippedRecurringKeys'] as List<dynamic>?)
@@ -235,6 +239,7 @@ class AppSettings {
   AppSettings copyWith({
     String? currencySymbol,
     int? cutOffDay,
+    int? paymentDueDay,
     double? defaultMonthlyLimit,
     bool? hideSensitiveAmounts,
     List<String>? skippedRecurringKeys,
@@ -242,6 +247,7 @@ class AppSettings {
     return AppSettings(
       currencySymbol: currencySymbol ?? this.currencySymbol,
       cutOffDay: cutOffDay ?? this.cutOffDay,
+      paymentDueDay: paymentDueDay ?? this.paymentDueDay,
       defaultMonthlyLimit: defaultMonthlyLimit ?? this.defaultMonthlyLimit,
       hideSensitiveAmounts: hideSensitiveAmounts ?? this.hideSensitiveAmounts,
       skippedRecurringKeys: skippedRecurringKeys ?? this.skippedRecurringKeys,

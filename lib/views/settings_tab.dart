@@ -23,6 +23,7 @@ class SettingsTab extends StatefulWidget {
 class _SettingsTabState extends State<SettingsTab> {
   late final TextEditingController _limitController;
   late final TextEditingController _cutOffController;
+  late final TextEditingController _paymentDueController;
 
   @override
   void initState() {
@@ -32,6 +33,9 @@ class _SettingsTabState extends State<SettingsTab> {
     );
     _cutOffController = TextEditingController(
       text: widget.controller.settings.cutOffDay.toString(),
+    );
+    _paymentDueController = TextEditingController(
+      text: widget.controller.settings.paymentDueDay.toString(),
     );
     widget.controller.addListener(_syncControllers);
   }
@@ -45,6 +49,10 @@ class _SettingsTabState extends State<SettingsTab> {
     if (_cutOffController.text != cutOffText) {
       _cutOffController.text = cutOffText;
     }
+    final dueText = widget.controller.settings.paymentDueDay.toString();
+    if (_paymentDueController.text != dueText) {
+      _paymentDueController.text = dueText;
+    }
   }
 
   @override
@@ -52,6 +60,7 @@ class _SettingsTabState extends State<SettingsTab> {
     widget.controller.removeListener(_syncControllers);
     _limitController.dispose();
     _cutOffController.dispose();
+    _paymentDueController.dispose();
     super.dispose();
   }
 
@@ -182,6 +191,44 @@ class _SettingsTabState extends State<SettingsTab> {
                       );
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(content: Text('Hesap kesim günü $day olarak güncellendi.')),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              const Divider(height: 1, indent: 16, endIndent: 16),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                title: Text(
+                  'Son Ödeme Günü',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.textPrimary,
+                  ),
+                ),
+                subtitle: Text(
+                  'Ekstre son ödeme tarihiniz (1-31)',
+                  style: TextStyle(fontSize: 12, color: tokens.textSecondary),
+                ),
+                trailing: SizedBox(
+                  width: 64,
+                  child: TextField(
+                    controller: _paymentDueController,
+                    keyboardType: TextInputType.number,
+                    textAlign: TextAlign.center,
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                      hintText: '10',
+                    ),
+                    onSubmitted: (val) {
+                      final day = (int.tryParse(val) ?? 10).clamp(1, 31);
+                      widget.controller.updateSettings(
+                        settings.copyWith(paymentDueDay: day),
+                      );
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Son ödeme günü $day olarak güncellendi.')),
                       );
                     },
                   ),

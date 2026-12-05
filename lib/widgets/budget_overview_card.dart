@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import '../models/transaction_item.dart';
 import '../theme/app_theme.dart';
 import 'amount_text.dart';
@@ -10,6 +11,11 @@ class BudgetOverviewCard extends StatelessWidget {
   final VoidCallback onEditLimit;
   final bool hideAmounts;
   final String currencySymbol;
+  final DateTime? cutOffDate;
+  final DateTime? paymentDueDate;
+  final int? daysUntilPaymentDue;
+
+  static final DateFormat _shortDateFormat = DateFormat('d MMM', 'tr_TR');
 
   const BudgetOverviewCard({
     super.key,
@@ -17,6 +23,9 @@ class BudgetOverviewCard extends StatelessWidget {
     required this.onEditLimit,
     this.hideAmounts = false,
     this.currencySymbol = '₺',
+    this.cutOffDate,
+    this.paymentDueDate,
+    this.daysUntilPaymentDue,
   });
 
   @override
@@ -221,7 +230,89 @@ class BudgetOverviewCard extends StatelessWidget {
               ),
             ],
           ),
+
+          if (cutOffDate != null && paymentDueDate != null) ...[
+            const SizedBox(height: 14),
+            Divider(height: 1, thickness: 0.7, color: tokens.divider),
+            const SizedBox(height: 11),
+            Row(
+              children: [
+                Icon(
+                  Icons.event_note_outlined,
+                  size: 14,
+                  color: tokens.textMuted,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Kesim: ${_shortDateFormat.format(cutOffDate!)} • Son Ödeme: ${_shortDateFormat.format(paymentDueDate!)}',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                      color: tokens.textSecondary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (daysUntilPaymentDue != null) ...[
+                  const SizedBox(width: 8),
+                  _DueCountdownBadge(daysLeft: daysUntilPaymentDue!),
+                ],
+              ],
+            ),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+class _DueCountdownBadge extends StatelessWidget {
+  final int daysLeft;
+
+  const _DueCountdownBadge({required this.daysLeft});
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    final String label;
+    final Color fg;
+    final Color bg;
+
+    if (daysLeft < 0) {
+      label = '${daysLeft.abs()} gün geçti';
+      fg = tokens.danger;
+      bg = tokens.dangerSubtle;
+    } else if (daysLeft == 0) {
+      label = 'Bugün';
+      fg = tokens.danger;
+      bg = tokens.dangerSubtle;
+    } else if (daysLeft <= 3) {
+      label = '$daysLeft gün kaldı';
+      fg = tokens.warning;
+      bg = tokens.warningSubtle;
+    } else {
+      label = '$daysLeft gün kaldı';
+      fg = tokens.textSecondary;
+      bg = tokens.surfaceElevated;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+          color: fg,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
       ),
     );
   }

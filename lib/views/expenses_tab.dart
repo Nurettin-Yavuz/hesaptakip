@@ -141,6 +141,9 @@ class ExpensesTab extends StatelessWidget {
                   onEditLimit: onEditLimit,
                   hideAmounts: hideAmounts,
                   currencySymbol: currencySymbol,
+                  cutOffDate: controller.currentCutOffDate,
+                  paymentDueDate: controller.currentPaymentDueDate,
+                  daysUntilPaymentDue: controller.daysUntilCurrentPaymentDue,
                 ),
                 const SizedBox(height: AppSpacing.md),
                 DailyPulseStrip(

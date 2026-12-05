@@ -1,6 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import '../controllers/transaction_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/amount_text.dart';
@@ -8,6 +9,8 @@ import '../widgets/amount_text.dart';
 class AnalyticsTab extends StatelessWidget {
   final TransactionController controller;
   final double horizontalGutter;
+
+  static final DateFormat _shortDateFormat = DateFormat('d MMM', 'tr_TR');
 
   const AnalyticsTab({
     super.key,
@@ -383,6 +386,11 @@ class AnalyticsTab extends StatelessWidget {
                       final remaining = (card.cardLimit - spent).clamp(0.0, double.infinity);
                       final ratio =
                           card.cardLimit > 0 ? (spent / card.cardLimit).clamp(0.0, 1.0) : 0.0;
+                      final cardDates = TransactionController.statementDatesForMonth(
+                        monthAnchor: controller.selectedMonth,
+                        cutOffDay: card.cutOffDay,
+                        paymentDueDay: card.paymentDueDay,
+                      );
 
                       return Padding(
                         padding: const EdgeInsets.all(16),
@@ -406,7 +414,7 @@ class AnalyticsTab extends StatelessWidget {
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        '${card.bankName} • Kesim: ${card.cutOffDay}. gün • Son Ödeme: ${card.paymentDueDay}. gün',
+                                        '${card.bankName} • Kesim: ${_shortDateFormat.format(cardDates.cutOffDate)} • Son Ödeme: ${_shortDateFormat.format(cardDates.paymentDueDate)}',
                                         style: TextStyle(
                                           fontSize: 11.5,
                                           color: tokens.textSecondary,

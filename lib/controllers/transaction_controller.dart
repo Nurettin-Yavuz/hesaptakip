@@ -94,6 +94,61 @@ class TransactionController extends ChangeNotifier {
     return (start: start, end: end);
   }
 
+  /// Verilen ay ve kesim/son ödeme gününe göre gerçek kesim ve son ödeme tarihlerini hesaplar.
+  /// Son ödeme günü kesim gününden küçükse (ör. kesim 25, son ödeme 5) bir sonraki aya yerleşir.
+  static ({DateTime cutOffDate, DateTime paymentDueDate}) statementDatesForMonth({
+    required DateTime monthAnchor,
+    required int cutOffDay,
+    required int paymentDueDay,
+  }) {
+    final safeCutOff = cutOffDay.clamp(1, 31);
+    final safeDue = paymentDueDay.clamp(1, 31);
+
+    final lastDayCutOffMonth =
+        DateTime(monthAnchor.year, monthAnchor.month + 1, 0).day;
+    final cutOffDate = DateTime(
+      monthAnchor.year,
+      monthAnchor.month,
+      safeCutOff > lastDayCutOffMonth ? lastDayCutOffMonth : safeCutOff,
+    );
+
+    final dueMonthOffset = safeDue >= safeCutOff ? 0 : 1;
+    final dueMonthAnchor =
+        DateTime(monthAnchor.year, monthAnchor.month + dueMonthOffset, 1);
+    final lastDayDueMonth =
+        DateTime(dueMonthAnchor.year, dueMonthAnchor.month + 1, 0).day;
+    final paymentDueDate = DateTime(
+      dueMonthAnchor.year,
+      dueMonthAnchor.month,
+      safeDue > lastDayDueMonth ? lastDayDueMonth : safeDue,
+    );
+
+    return (cutOffDate: cutOffDate, paymentDueDate: paymentDueDate);
+  }
+
+  DateTime get currentCutOffDate => statementDatesForMonth(
+        monthAnchor: _selectedMonth,
+        cutOffDay: _settings.cutOffDay,
+        paymentDueDay: _settings.paymentDueDay,
+      ).cutOffDate;
+
+  DateTime get currentPaymentDueDate => statementDatesForMonth(
+        monthAnchor: _selectedMonth,
+        cutOffDay: _settings.cutOffDay,
+        paymentDueDay: _settings.paymentDueDay,
+      ).paymentDueDate;
+
+  /// Seçili dönemin son ödeme tarihine kalan gün sayısı (yalnızca güncel dönem için anlamlıdır).
+  int? get daysUntilCurrentPaymentDue {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final range = periodRangeForMonth(_selectedMonth);
+    final isActivePeriod = !now.isBefore(range.start) && !now.isAfter(range.end);
+    if (!isActivePeriod) return null;
+    final due = currentPaymentDueDate;
+    return DateTime(due.year, due.month, due.day).difference(today).inDays;
+  }
+
   List<TransactionItem> get currentMonthTransactions {
     final range = periodRangeForMonth(_selectedMonth);
     return _transactions.where((item) {

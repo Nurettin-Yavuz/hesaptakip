@@ -324,5 +324,45 @@ void main() {
       expect(controller.filteredTransactions.first.title, 'Ocak Donem Sonu');
       controller.setCategoryFilter(null);
     });
+
+    test('Kesim tarihi ve son odeme tarihi ayni ay ve sonraki ay gecislerinde dogru hesaplanir', () async {
+      // Ayni ay: Kesim 15, Son Odeme 25 -> 15 Subat / 25 Subat
+      final sameMonth = TransactionController.statementDatesForMonth(
+        monthAnchor: DateTime(2026, 2, 1),
+        cutOffDay: 15,
+        paymentDueDay: 25,
+      );
+      expect(sameMonth.cutOffDate, DateTime(2026, 2, 15));
+      expect(sameMonth.paymentDueDate, DateTime(2026, 2, 25));
+
+      // Sonraki aya sarkan: Kesim 25, Son Odeme 5 -> 25 Ocak / 5 Subat
+      final nextMonth = TransactionController.statementDatesForMonth(
+        monthAnchor: DateTime(2026, 1, 1),
+        cutOffDay: 25,
+        paymentDueDay: 5,
+      );
+      expect(nextMonth.cutOffDate, DateTime(2026, 1, 25));
+      expect(nextMonth.paymentDueDate, DateTime(2026, 2, 5));
+
+      // Ay sonu clamp: 31 Subat -> 28 Subat
+      final febClamped = TransactionController.statementDatesForMonth(
+        monthAnchor: DateTime(2026, 2, 1),
+        cutOffDay: 31,
+        paymentDueDay: 10,
+      );
+      expect(febClamped.cutOffDate, DateTime(2026, 2, 28));
+      expect(febClamped.paymentDueDate, DateTime(2026, 3, 10));
+
+      // AppSettings paymentDueDay kaliciligi
+      final controller = TransactionController();
+      await controller.initialize();
+      await controller.updateSettings(
+        controller.settings.copyWith(cutOffDay: 12, paymentDueDay: 22),
+      );
+      expect(controller.settings.paymentDueDay, 22);
+      controller.setSelectedMonth(DateTime(2026, 6, 1));
+      expect(controller.currentCutOffDate, DateTime(2026, 6, 12));
+      expect(controller.currentPaymentDueDate, DateTime(2026, 6, 22));
+    });
   });
 }
